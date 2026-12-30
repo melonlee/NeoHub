@@ -3,7 +3,7 @@
  *
  * The browser talks to `/api/chat/completions` by default. In development the
  * Vite middleware in `vite.config.js` forwards that request to ModelCross and
- * keeps MODEL_CROSS_KEY on the server. The browser client deliberately has no
+ * keeps LLMKEY on the server. The browser client deliberately has no
  * API-key or direct-provider URL fallback: VITE_* values are public bundle
  * configuration and must never be used for credentials.
  */

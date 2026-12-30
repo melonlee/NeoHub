@@ -2,24 +2,23 @@
    refinements own their internal typography and controls. */
 :root {
   --ui-surface: #fff;
-  --ui-ink: #252a33;
-  --ui-ink-strong: #090a0d;
-  --ui-sub: #525865;
-  --ui-muted: #737c89;
-  --ui-placeholder: #97a0ab;
-  --ui-line: #ebedef;
-  --ui-field-line: #d3d7dd;
-  --ui-soft: #f9fafb;
-  --ui-soft-hover: #f4f5f6;
-  --ui-selected: #ebedef;
-  /* One neutral ink accent keeps the product grounded across workspace, lab,
-     learning, and public pages. Semantic success/danger/warning colors below
-     remain separate so status is still legible. */
-  --ui-accent: #171717;
-  --ui-accent-hover: #343434;
-  --ui-accent-soft: rgb(23 23 23 / 6%);
-  --ui-accent-line: rgb(23 23 23 / 20%);
-  --ui-focus-ring: rgb(23 23 23 / 18%);
+  --ui-ink: #192344;
+  --ui-ink-strong: #0c1536;
+  --ui-sub: #465378;
+  --ui-muted: #606d8a;
+  --ui-placeholder: #74809a;
+  --ui-line: #e1e6f1;
+  --ui-field-line: #c7d1ea;
+  --ui-soft: #f1f4fc;
+  --ui-soft-hover: #edf1fc;
+  --ui-selected: #e4ecff;
+  --ui-sun: #ffcb38;
+  --ui-coral: #f85147;
+  --ui-accent: #204ec2;
+  --ui-accent-hover: #15389f;
+  --ui-accent-soft: #edf3ff;
+  --ui-accent-line: #aec3ff;
+  --ui-focus-ring: #245bd240;
   --ui-success: hsl(142 71% 45%);
   --ui-success-soft: hsl(142 71% 45% / 0.1);
   /* MessageProcessingStatus in JoyAgent uses muted text on a clear surface. */

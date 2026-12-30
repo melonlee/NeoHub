@@ -1,5 +1,5 @@
 <svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-  <path fill="#087c63" d="M5 89V27C5 8 26 1 39 16L74 58V42H95V74C95 92 73 100 61 85L26 43V70C26 83 18 89 5 89Z"/>
-  <path fill="#0b3935" d="M5 89V27C5 17 11 10 19 9L41 61 26 43V70C26 83 18 89 5 89Z"/>
-  <circle cx="83" cy="19" r="14" fill="#fa9d28"/>
+  <path fill="#2056cd" d="M5 89V27C5 8 26 1 39 16L74 58V42H95V74C95 92 73 100 61 85L26 43V70C26 83 18 89 5 89Z"/>
+  <path fill="#101942" d="M5 89V27C5 17 11 10 19 9L41 61 26 43V70C26 83 18 89 5 89Z"/>
+  <circle cx="83" cy="19" r="14" fill="#ffb516"/>
 </svg>

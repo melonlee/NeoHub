@@ -1,62 +1,75 @@
 <div align="center">
 
-[![NeoHub · An AI workspace for shared interests](docs/media/en/cover.webp)](docs/media/en/tour.mp4)
+[![NeoHub · AI-native interest groups](docs/media/en/cover.webp)](docs/media/en/tour.mp4)
 
 # NeoHub
 
-**Create with AI. Find your people. Build a library you can use again.**
+**Host an interest group where people and an AI assistant work together.**
 
-**English** · [简体中文](README.zh-CN.md) · [36-second tour](docs/media/en/tour.mp4) · [Quick start](#quick-start) · [Setup](#connect-your-services)
+**English** · [简体中文](README.zh-CN.md) · [36-second silent tour](docs/media/en/tour.mp4) · [Quick start](#quick-start) · [Setup](#connect-your-services)
 
 `Web`　`macOS · Apple Silicon`　`Admin console`　`Self-hosted`　`0.1.4`
 
 </div>
 
-A flash of blue crosses the river on Saturday morning. You get a blurry photo and jot down a few words. A week later, your birding club wants to make a field guide. Can you still find that observation?
+NeoHub gives your group a chat and a shared shelf of references. Each member gets a personal workspace to draw, create files with an agent and reuse those files in another conversation.
 
-NeoHub brings three parts of creative work together.
+## How a group puts on an online exhibition
 
-| Create with AI | Join an interest group | Grow a personal library |
-| --- | --- | --- |
-| Turn rough notes into files, illustrate them, or talk through an edit. | Compare observations with people who share your interests. Collect references on a group shelf. | Pick a file or illustration from a past project and bring it into a new conversation. |
+The Starlight Gallery team wants each star on its website to open a work of art. Mia asks the group, “@Nova What happens when someone clicks a star?” Nova answers with a citation to the guidelines on the group shelf.
 
-> **Self-hosted preview** · Project licensing and runtime distribution are still under review. See [distribution](#distribution) before installing the agent or sharing a build.
+![Nova cites the gallery guidelines in the group chat](docs/media/en/groups.webp)
 
-## From a single sighting to a field guide
+<details>
+<summary>What if Mia wants to ask about using a pen name in private?</summary>
 
-### Create with AI
+Mia can ask Nova privately. Only she sees the exchange at first.
 
-“Saturday, 7:10 am. Willow Bridge. Blue back, orange chest. Dived from a low branch.” Ask Chat to organize the details, add a question for next time and save the entry as a Markdown file.
+![Mia asks Nova about pen names in private](docs/media/en/private.webp)
 
-![Chat turns rough observations into a field journal entry](docs/media/en/chat.webp)
+She can choose to share the answer with the group. A manager can then save the exchange to the shelf for future contributors.
 
-Open Draw in the composer, choose a landscape frame and describe the bird. Download the illustration or use it as the reference for your next edit.
+![The shared answer in the group conversation](docs/media/en/shared.webp)
 
-![A woodblock illustration of the kingfisher](docs/media/en/draw.webp)
+</details>
 
-If an edit is easier to say, switch to Build. Explain what goes on each side of a field card and start a file task by voice.
+### Draw the last train to orbit
 
-![Build on standby with a sample voice request](docs/media/en/build.webp)
+Open Draw in the composer, choose a format and describe the mountains, night sky and train. Download the illustration or use it as a reference for another edit.
 
-### Find your people
+![Draw controls and the illustration of a train in the night sky](docs/media/en/draw.webp)
 
-One member caught the dive on camera. Another noted the perch. A group manager can add notes to the shared shelf, where newcomers can read them and ask the group assistant questions with citations.
+### Build an interactive exhibit in Chat
 
-![A birding group comparing notes alongside a shared shelf](docs/media/en/groups.webp)
+Ask Chat for an HTML page that reveals the artwork, artist credit and a one-line story when a visitor clicks a star. Open the file alongside the conversation to preview the exhibit, inspect its source or download it.
 
-### Build a library you can use again
+![Chat with an interactive preview of Starlight Gallery](docs/media/en/preview.webp)
 
-A week later, select the illustration and notes in a fresh chat. Ask for a field card for new members. The same materials can become a walking guide next month. **Your personal Library and the group shelf are separate.** Joining a group keeps your personal files private.
+[See the file card before opening the preview](docs/media/en/chat.webp)
 
-![Choosing an illustration and field notes for a new chat](docs/media/en/library.webp)
+### Reuse the exhibit in the next open call
 
-### Host your own community
+In a new chat, select `starlight-gallery.html` from the Library and ask for a Markdown invitation based on the last show.
 
-Approve groups, issue invite codes, assign roles and review usage. Start with a few friends and decide when to bring more people in.
+![Selecting a gallery page from the Library in a new conversation](docs/media/en/pick.webp)
 
-![An approved birding group in the admin console](docs/media/en/admin.webp)
+Once [the draft is ready](docs/media/en/followup.webp), find it alongside the page and illustration by date. **Your Library and the group shelf are separate.** Joining a group keeps your files private.
 
-The tour shows the actual web interface with fictional accounts, scripted responses and prepared artwork. Build shows a sample request on the standby screen. No live call was recorded. The example birding group is not installed by default.
+![The Library calendar with the artwork, gallery page and new invitation](docs/media/en/library.webp)
+
+### Talk through edits in Build
+
+Switch to Build to discuss a change by voice or start a file task. This is the standby screen before a call.
+
+![Build ready for a voice session](docs/media/en/build.webp)
+
+### Manage the community
+
+Review group applications, see who runs each group and check its assistant settings. The admin console also handles invitation codes, user roles and usage reports.
+
+![Starlight Gallery listed as live in the admin console](docs/media/en/admin.webp)
+
+> Screenshots and video show the running app with fictional accounts, scripted model responses and prepared artwork. No live voice call was recorded. The sample gallery is not installed by default. See [distribution](#distribution) for license and runtime restrictions.
 
 ## Quick start
 
@@ -77,9 +90,11 @@ You can explore accounts, navigation, groups and the empty Library without a pro
 
 Set secrets only in the server environment. Restart after changes. Keep keys out of browser variables and desktop builds.
 
+Set `LLM_BASE_URL` to the compatible API endpoint, `LLM_MODEL` to the model ID and `LLMKEY` to the server key. To use lowercase `llmkey`, replace the uppercase variable name in the example.
+
 | Feature | Variables | Requirements |
 | --- | --- | --- |
-| Chat, Build tasks and group assistant | `MODEL_CROSS_URL`, `MODEL_CROSS_KEY`, `MODEL_CROSS_MODEL`, `FANTASY_MODELS` | OpenAI-compatible model listing and tool calls. Replace the wildcard with allowed model IDs before granting access. |
+| Chat, Build tasks and group assistant | `LLM_BASE_URL`, `LLMKEY`, `LLM_MODEL`, `FANTASY_MODELS` | OpenAI-compatible model listing and tool calls. Replace the wildcard with allowed model IDs before granting access. |
 | Draw and edit | `IMAGE_API_URL`, `IMAGE_API_KEY`, `IMAGE_MODEL`, `IMAGE_EDIT_MODEL` | Images generation and edits with Base64 responses. The edit model defaults to the generation model. |
 | Build voice | `SEEDUPLEX_API_KEY` | Seeduplex and microphone permission |
 
@@ -95,6 +110,8 @@ Run `npm run build` and `npm start` for the [web app and API](http://127.0.0.1:3
 | Accounts, groups, allowances and administration | Self-hosted server | Same server |
 
 The configured providers receive relevant requests. The Mac client uses the `~/NeoHub` workspace and `~/Library/Application Support/NeoHub` data paths. Full access permits local file and network operations. Desktop usage reporting is opt-in via `FANTASY_USAGE_REPORTS=1`. Web activity is recorded on the host. Do not point this snapshot at an earlier product database.
+
+![NeoHub running in the macOS desktop client with a Chinese interface](docs/media/mac.webp)
 
 ### Checks
 

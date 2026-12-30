@@ -4,24 +4,24 @@
 
 ## 一句话介绍
 
-NeoHub 是 AI 时代的创作与兴趣社区。用 AI 把想法做成作品，和同好交流，把图文和文件积累成可反复使用的个人资产。
+NeoHub 是一个可自托管的 AI 原生兴趣小组平台。和同好一起讨论、向 AI 提问，在个人工作台创作，把有用的答案留在小组资料架上。
 
 ## 项目介绍
 
-一次观鸟留下两行笔记，一次骑行留下一张路线图，一场读书会留下十几个好问题。NeoHub 让这些收获有机会变成下一件作品。
+一群人筹备线上画展时，参展规则藏在哪条消息里？上次做好的展页能不能接着用？
 
-在 Chat 里梳理思路，用绘画工具做插图，或在 Build 里说出修改要求。加入兴趣小组，与同好交换经验、共建资料架。生成的文件会进入个人资料库。下次开始新对话，选中已有的图文，就能继续创作。
+在 NeoHub，小组助教可以引用共享资料回答问题。组员也可以先私下问，再决定是否分享。回到个人工作台，你可以用绘画工具创作插画，让 Chat 写一个展页，或用 Build 口述修改要求。下一次征稿时，从资料库选中旧展页，就能接着写邀请函。
 
-NeoHub 支持 Web 和 macOS。你可以自己部署服务，管理模型、邀请、角色和小组。
+NeoHub 支持 Web 和 macOS。管理后台提供小组审核、邀请、角色和用量管理。
 
 ## GitHub About
 
-Create with AI, meet people who share your interests, and build a library of work you can reuse. Self-hosted on the web and macOS.
+Self-hosted AI-native interest groups. Chat with people and an AI assistant, share references, and create reusable files in a personal workspace on web and macOS.
 
 ## Project overview
 
-A bird walk leaves you with a few lines of notes. A bike ride leaves a route map. A book club leaves a dozen good questions. NeoHub helps you turn those finds into your next project.
+Where did the team agree on the submission rules? Can we use the last exhibition page to invite new artists?
 
-Start with Chat, draw an illustration or describe an edit by voice in Build. Exchange ideas in an interest group and collect references on its shared shelf. Your own files stay in a personal Library, ready to use in another conversation.
+In NeoHub, the group assistant can answer from shared references and cite the source. Members can ask privately and choose which answers to share. In your personal workspace, draw an illustration, ask Chat for a gallery page or talk through edits in Build. When submissions reopen, pick the page from your Library to draft the next invitation.
 
-Run NeoHub on the web and macOS. Host the service yourself and manage model access, invitations, roles and groups.
+Run NeoHub on the web and macOS. The admin console manages groups, invitations, roles and usage.

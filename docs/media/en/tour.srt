@@ -1,31 +1,51 @@
 1
-00:00:00,000 --> 00:00:04,000
-NeoHub · An AI workspace for shared interests
+00:00:00,000 --> 00:00:03,000
+NeoHub  ·  AI-native interest groups
 
 2
-00:00:04,000 --> 00:00:09,000
-Ask Chat to turn a riverside sighting into field notes.
+00:00:03,000 --> 00:00:07,000
+Ask @Nova about the exhibition guidelines
 
 3
-00:00:09,000 --> 00:00:14,000
-Illustrate the kingfisher in a woodblock style.
+00:00:07,000 --> 00:00:10,000
+Ask privately if you can use a pen name
 
 4
-00:00:14,000 --> 00:00:19,000
-Pick last week’s notes and illustration from the Library for a new field card.
+00:00:10,000 --> 00:00:13,000
+Share the answer with the group
 
 5
-00:00:19,000 --> 00:00:24,000
-Describe your changes to the card in Build.
+00:00:13,000 --> 00:00:16,000
+Illustrate the last train to orbit
 
 6
-00:00:24,000 --> 00:00:29,000
-Compare notes with the birding group. Add references to the shared shelf.
+00:00:16,000 --> 00:00:18,000
+Ask Chat to build a gallery page
 
 7
-00:00:29,000 --> 00:00:32,000
-Review groups and manage access.
+00:00:18,000 --> 00:00:22,000
+Preview the interactive exhibit in Chat
 
 8
-00:00:32,000 --> 00:00:36,000
-Create with AI. Find your people. Keep your work.
+00:00:22,000 --> 00:00:24,000
+Bring the exhibit into a new conversation
+
+9
+00:00:24,000 --> 00:00:26,000
+Draft the next open call from the exhibit
+
+10
+00:00:26,000 --> 00:00:29,000
+Find the artwork, page and draft in your Library
+
+11
+00:00:29,000 --> 00:00:32,000
+Switch to Build for voice input
+
+12
+00:00:32,000 --> 00:00:34,000
+Review interest groups in the admin console
+
+13
+00:00:34,000 --> 00:00:36,000
+github.com/melonlee/NeoHub

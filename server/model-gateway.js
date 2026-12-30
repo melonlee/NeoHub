@@ -49,7 +49,7 @@ export function createModelProvider({ apiKey, baseUrl, model = '', timeoutMs = 1
   let cachedAt = 0
   async function models() {
     if (cached && Date.now() - cachedAt < 60_000) return cached
-    if (!apiKey) throw httpError(503, 'MODEL_CROSS_KEY_MISSING', 'Configure MODEL_CROSS_KEY on the server')
+    if (!apiKey) throw httpError(503, 'MODEL_CROSS_KEY_MISSING', 'Configure LLMKEY on the server')
     let response, body
     try {
       response = await fetchImpl(providerEndpoint(baseUrl, 'models'), { headers: { Authorization: `Bearer ${apiKey}` }, signal: AbortSignal.timeout(timeoutMs) })
@@ -69,7 +69,7 @@ export function createModelProvider({ apiKey, baseUrl, model = '', timeoutMs = 1
       const providerName = typeof item === 'object' && item
         ? [item.providerName, item.provider?.name, item.provider, item.owned_by].find(value => typeof value === 'string' && value.trim())?.trim()
         : undefined
-      // Only presentation strings may leave the server. ModelCross records
+      // Only presentation strings may leave the server. Provider records
       // can also contain credentials, endpoints and internal provider config.
       entries.set(id, { id, ...(name ? { name } : {}), ...(providerName ? { providerName } : {}) })
     }
@@ -94,7 +94,7 @@ export function createModelProvider({ apiKey, baseUrl, model = '', timeoutMs = 1
   async function resolveModel(requested) {
     const list = await models()
     const selected = (typeof requested === 'string' ? requested.trim() : '') || list.defaultModel
-    if (!selected || (!list.data.some((item) => item.id === selected) && selected !== model)) throw httpError(400, 'MODEL_UNAVAILABLE', 'Choose a model available from ModelCross')
+    if (!selected || (!list.data.some((item) => item.id === selected) && selected !== model)) throw httpError(400, 'MODEL_UNAVAILABLE', 'Choose a model offered by the configured provider')
     return selected
   }
   async function completion(body, signal) {
@@ -102,7 +102,7 @@ export function createModelProvider({ apiKey, baseUrl, model = '', timeoutMs = 1
       Object.defineProperty(error, 'requestDispatched', { value: false })
       return error
     }
-    if (!apiKey) throw undispatched(httpError(503, 'MODEL_CROSS_KEY_MISSING', 'Configure MODEL_CROSS_KEY on the server'))
+    if (!apiKey) throw undispatched(httpError(503, 'MODEL_CROSS_KEY_MISSING', 'Configure LLMKEY on the server'))
     // Explicit configuration supports controlled compatibility comparisons.
     // Preserve the provider's reasoning default until a value is configured.
     const requestBody = body.model === 'gpt-6.1-sol' && body.reasoning_effort === undefined && reasoningEffort !== undefined
@@ -350,7 +350,7 @@ export async function createModelGateway({ provider, maxCalls = 48, maxTokens = 
             if (!/^[A-Za-z0-9_-]{8,128}$/.test(requestId)) requestId = ''
             const error = httpError(upstream.status === 429 ? 429 : 502, busy ? 'MODEL_SERVICE_BUSY' : 'MODEL_CROSS_ERROR', busy
               ? `AI 服务暂时繁忙（HTTP ${upstream.status}），过一会儿再试。`
-              : `ModelCross rejected the model request (HTTP ${upstream.status})`)
+              : `The provider rejected the model request (HTTP ${upstream.status})`)
             error.upstream = { status: upstream.status, ...(requestId ? { requestId } : {}) }
             const retryAfter = upstream.headers.get('retry-after')
             if (retryAfter) {

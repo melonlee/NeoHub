@@ -113,7 +113,7 @@ async function openWindow() {
   if (token) await session.defaultSession.cookies.set({ url, name: COOKIE, value: token, httpOnly: true, sameSite: 'strict' })
   mainWindow = new BrowserWindow({
     width: 1440, height: 920, minWidth: 980, minHeight: 640, show: false, title: APP_NAME,
-    titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 12 }, backgroundColor: '#f7f7f5',
+    titleBarStyle: 'hiddenInset', trafficLightPosition: { x: 18, y: 12 }, backgroundColor: '#f1f4fc',
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false, preload: join(here, 'preload.cjs') },
   })
   // External pages open in the browser.

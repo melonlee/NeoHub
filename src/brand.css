@@ -80,7 +80,7 @@
   background: #fff;
 }
 .signup-view__preview-brand { position: absolute; z-index: 2; top: 28px; left: 28px; min-height: 44px; padding: 0; border: 0; color: var(--qw-ink); background: transparent; font: inherit; cursor: pointer; }
-.signup-view__preview-brand .fantasy-brand { font-size: 22px; color: var(--qw-ink); }
+.signup-view__preview-brand .fantasy-brand { font-size: 22px; color: #fff9e8; }
 /* Over the photo the muted English name loses contrast, so it follows the ink colour. */
 .signup-view__preview-brand .fantasy-brand__en { color: inherit; opacity: .72; }
 .signup-view__back { position: absolute; top: 28px; right: 32px; min-height: 44px; padding: 0; border: 0; display: inline-flex; align-items: center; gap: 6px; color: var(--qw-note); background: transparent; cursor: pointer; font-size: 14px; }
@@ -119,22 +119,22 @@
   border: 0;
   border-radius: 999px;
   color: #fff;
-  background: var(--qw-ink);
+  background: var(--ui-accent);
   font-size: 15px;
   font-weight: 500;
   box-shadow: none; /* taste-skill-ignore */
   cursor: pointer;
 }
-.signup-form__submit:hover { background: #2a2d33; transform: none; box-shadow: none; } /* taste-skill-ignore */
+.signup-form__submit:hover { background: var(--ui-accent-hover); transform: none; box-shadow: none; } /* taste-skill-ignore */
 .signup-form__submit:active { background: #0b0c0f; }
 .signup-form__login { margin: 0; color: var(--qw-note); font-size: 14px; text-align: left; }
 .signup-form__login button { min-height: 44px; padding: 0; }
 .signup-form__notice, .signup-form__success { margin: 0; color: var(--qw-ink); font-size: 13px; line-height: 1.5; text-align: left; }
 .signup-view__footer { position: absolute; right: 32px; bottom: 20px; left: 32px; margin: 0; color: #98a0ad; font-size: 12px; line-height: 1.5; text-align: center; }
-.signup-video { position: relative; min-width: 0; height: calc(100dvh - 48px); overflow: hidden; border-radius: 28px; background: #d7e4f2 url('/media/auth/kingfisher.jpg') center 20% / cover no-repeat; }
+.signup-video { position: relative; min-width: 0; height: calc(100dvh - 48px); overflow: hidden; border-radius: 28px; background: #0c1536 url('/media/auth/starlight.jpg') center 20% / cover no-repeat; }
 .signup-video video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
-.signup-video__shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgb(255 255 255 / 86%) 0%, transparent 24%, transparent 52%, rgb(255 255 255 / 98%) 100%); } /* taste-skill-ignore light wash so the motto can sit on the film */
-.signup-video__caption { position: absolute; left: 32px; right: 32px; bottom: 32px; color: var(--qw-ink); text-align: left; }
+.signup-video__shade { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, #080f2ab3, transparent 25%, transparent 55%, #060e29fa); }
+.signup-video__caption { position: absolute; left: 32px; right: 32px; bottom: 32px; color: #fff9e8; text-align: left; }
 .signup-video__motto { max-width: 100%; margin: 0; font: 600 clamp(28px, 3vw, 36px)/1.25 var(--fantasy-body); }
 @media (prefers-reduced-motion: no-preference) {
   .signup-form__intro, .signup-form__fields, .signup-form__actions { animation: signup-arrive 640ms cubic-bezier(.22, 1, .36, 1) both; }
@@ -168,3 +168,17 @@
 @media (prefers-reduced-motion: reduce) {
   .signup-view *, .signup-view *::before, .signup-view *::after { animation: none !important; transition: none !important; }
 }
+
+
+/* Starlight identity. Keep the canvas and reading surfaces neutral. */
+.signup-view__preview-brand .fantasy-brand > img { padding: 3px; border-radius: 7px; background: #fff9e8; }
+.sidebar .sidebar__mode-thumb { background: var(--ui-sun); box-shadow: 0 2px 0 var(--ui-ink-strong); }
+.sidebar .sidebar__mode-option[aria-checked="true"] small { color: var(--ui-ink); }
+.sidebar .sidebar__menu-item.is-active, .sidebar .sidebar__conversation.is-active { color: var(--ui-accent); }
+.sidebar__brand .fantasy-brand__name { color: var(--ui-ink-strong); }
+.app-shell .agent-composer .message-composer__send:enabled,
+.app-shell .lab-button--dark, .app-shell .voice-lab__call:not(.is-hangup) { background: var(--ui-accent); color: white; }
+.app-shell .agent-composer .message-composer__send:enabled:hover,
+.app-shell .lab-button--dark:hover { background: var(--ui-accent-hover); }
+.app-shell .agent-composer .message-composer__send--stop:enabled { background: #bc302e; }
+.app-shell .assistant-heading__name, .app-shell .lab-groups__crumb-current { color: var(--ui-accent); }

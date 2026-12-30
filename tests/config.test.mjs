@@ -110,3 +110,26 @@ test('self-hosted keys require an explicit model and image service', () => {
   assert.equal(model.baseUrl, '')
   assert.equal(image.baseUrl, '')
 })
+
+test('LLMKEY works with the documented endpoint, model and allowlist', () => {
+  const env = { LLM_BASE_URL: 'https://llm.example/v1', LLM_MODEL: 'demo', FANTASY_MODELS: 'demo,other' }
+  for (const key of ['LLMKEY', 'llmkey']) {
+    const { model } = loadConfig({ root: os.tmpdir(), env: { ...env, [key]: 'fixture' } })
+    assert.equal(model.apiKey, 'fixture')
+    assert.equal(model.baseUrl, env.LLM_BASE_URL)
+    assert.equal(model.model, env.LLM_MODEL)
+    assert.deepEqual(model.allowedModels, ['demo', 'other'])
+  }
+})
+
+test('new and legacy provider credentials never cross endpoints', () => {
+  const config = env => loadConfig({ root: os.tmpdir(), env }).model
+  const old = { MODEL_CROSS_URL: 'https://legacy.example', MODEL_CROSS_KEY: 'old', MODEL_CROSS_MODEL: 'previous' }
+  assert.equal(config(old).apiKey, 'old')
+  assert.throws(() => config({ ...old, LLMKEY: 'new' }), /LLM_BASE_URL/)
+  const current = { ...old, LLM_BASE_URL: 'https://new.example' }
+  assert.equal(config(current).apiKey, '')
+  assert.equal(config({ ...current, LLMKEY: 'new' }).apiKey, 'new')
+  assert.equal(config({ ...current, LLMKEY: 'new' }).model, '')
+  assert.equal(config({ ...current, llmkey: 'other', LLMKEY: '' }).apiKey, '')
+})

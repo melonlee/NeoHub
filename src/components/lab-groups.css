@@ -18,12 +18,12 @@
   /* The corridor is lit, not outlined: satin-white doors in a recessed casing, frosted
      glass, a contact shadow on the floor. Everything is black, white and grey except
      the light of a room that was busy today: daylight white, or warm yellow when busy. */
-  --lg-ink: #252a33;
-  --lg-ink-strong: #0f1115;
+  --lg-ink: var(--ui-ink);
+  --lg-ink-strong: var(--ui-ink-strong);
   --lg-stroke: #c9cdd3;
   --lg-interior: #1d2026;
-  --lg-hazard: #f5c542;
-  --lg-number: #16181d;
+  --lg-hazard: var(--ui-sun);
+  --lg-number: var(--ui-ink-strong);
   --lg-number-ink: #ffffff;
   display: flex;
   flex-direction: column;
