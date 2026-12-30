@@ -1,0 +1,33 @@
+/* The console panels label their search and select controls with .sr-only spans,
+   which had no rule anywhere and so were being drawn next to the control. */
+.admin-users .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* The admin console's left column. It reuses .sidebar so the mobile drawer,
+   the backdrop and the close button keep working untouched. */
+.admin-sidebar__who { padding: 0 20px 16px; display: grid; gap: 3px; }
+.admin-sidebar__who strong { font-size: 14px; font-weight: 600; color: var(--ui-ink, #2f313b); }
+.admin-sidebar__who span { font-size: 12px; color: var(--ui-sub, #777b85); overflow-wrap: anywhere; }
+
+.admin-nav { display: grid; gap: 14px; padding: 4px 10px 16px; }
+.admin-nav__group-label { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 12px; border: 0; background: transparent; color: var(--ui-sub, #777b85); font: inherit; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; text-align: left; cursor: pointer; }
+.admin-nav__group-label:hover { color: var(--ui-ink, #2f313b); }
+.admin-nav__group-label:focus-visible { outline: 2px solid var(--ui-accent, #516691); outline-offset: -2px; border-radius: 6px; }
+.admin-nav__chevron { flex: none; opacity: .6; transition: transform .18s ease; }
+.admin-nav__chevron.is-open { transform: rotate(180deg); }
+.admin-nav__items { display: grid; gap: 2px; margin-top: 2px; }
+.admin-nav__item { min-height: 34px; padding-left: 22px; }
+
+.admin-sidebar__footer { padding: 10px; border-top: 1px solid var(--ui-line, #ececf0); }
+
+/* The breadcrumb that replaced the row of tabs. */
+.admin-console__crumbs { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 15px; font-weight: 600; }
+.admin-console__crumbs span { color: var(--ui-sub, #777b85); font-weight: 400; }
+
+/* 角色权限: the capability matrix above the roster. */
+.admin-roles__matrix { margin-bottom: 10px; }
+.admin-roles__matrix th[scope="row"] { background: white; color: var(--ui-ink, #2f313b); font-weight: 500; padding: 14px 16px; border-top: 1px solid #ececf0; }
+.admin-roles__mark { text-align: center; }
+.admin-roles__mark span { color: #3f7a52; font-weight: 600; }
+.admin-roles__mark .is-off { color: #b9bac1; font-weight: 400; }
+.admin-roles__note { margin: 0 0 30px; color: #777b85; font-size: 12px; }
+.admin-roles__matrix + .admin-roles__note + .admin-users__toolbar h3 { margin: 0 0 8px; font-size: 19px; font-weight: 600; }

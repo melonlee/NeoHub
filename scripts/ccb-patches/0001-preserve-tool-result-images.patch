@@ -1,0 +1,58 @@
+diff --git a/packages/@ant/model-provider/src/shared/openaiConvertMessages.ts b/packages/@ant/model-provider/src/shared/openaiConvertMessages.ts
+index f896a67..502bda0 100644
+--- a/packages/@ant/model-provider/src/shared/openaiConvertMessages.ts
++++ b/packages/@ant/model-provider/src/shared/openaiConvertMessages.ts
+@@ -59,7 +59,32 @@ export function anthropicMessagesToOpenAI(
+     }
+   }
+ 
+-  return result
++  // Parallel tools may arrive as separate internal user messages. Defer
++  // their media until every tool_call has its immediately following result.
++  const ordered: ChatCompletionMessageParam[] = []
++  let pendingTools = new Set<string>()
++  let deferredUsers: ChatCompletionMessageParam[] = []
++  for (const message of result) {
++    if (pendingTools.size > 0 && message.role === 'user') {
++      deferredUsers.push(message)
++      continue
++    }
++    if (message.role === 'assistant') {
++      ordered.push(...deferredUsers)
++      deferredUsers = []
++      pendingTools = new Set((message.tool_calls || []).map(call => call.id))
++    }
++    ordered.push(message)
++    if (message.role === 'tool') {
++      pendingTools.delete(message.tool_call_id)
++      if (pendingTools.size === 0) {
++        ordered.push(...deferredUsers)
++        deferredUsers = []
++      }
++    }
++  }
++  ordered.push(...deferredUsers)
++  return ordered
+ }
+ 
+ function systemPromptToText(systemPrompt: SystemPrompt): string {
+@@ -91,6 +116,19 @@ function convertInternalUserMessage(
+         textParts.push(block.text)
+       } else if (block.type === 'tool_result') {
+         toolResults.push(block as BetaToolResultBlockParam)
++        // OpenAI tool messages only accept text. Read returns its image inside
++        // tool_result.content, so carry that media into the following user
++        // message instead of silently dropping it in convertToolResult.
++        if (Array.isArray(block.content)) {
++          for (const item of block.content) {
++            if (typeof item !== 'string' && item.type === 'image') {
++              const imagePart = convertImageBlockToOpenAI(
++                item as unknown as Record<string, unknown>,
++              )
++              if (imagePart) imageParts.push(imagePart)
++            }
++          }
++        }
+       } else if (block.type === 'image') {
+         const imagePart = convertImageBlockToOpenAI(
+           block as unknown as Record<string, unknown>,

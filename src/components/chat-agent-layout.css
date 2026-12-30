@@ -1,0 +1,38 @@
+/* JoyAgent Work: right-aligned user bubble and full-width assistant flow. */
+.chat-view--agent .chat-view__transcript { width: min(800px,calc(100% - 64px)); padding-top: 24px; }
+.chat-view--agent .transcript-message--user { display: flex; justify-content: flex-end; padding: 20px 0 0; margin: 0 0 24px; border: 0; }
+.chat-view--agent .transcript-message--user .message-heading { width: auto; max-width: 80%; align-items: flex-start; gap: 0; }
+.chat-view--agent .transcript-message--user .message-avatar,.chat-view--agent .message-heading__label { display: none; }
+.chat-view--agent .transcript-message--user .message-heading__copy { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.chat-view--agent .message-heading__text { background: var(--ui-soft-hover); color: var(--ui-ink); border-radius: var(--ui-radius-md); padding: 10px 16px; margin: 0; font: 400 14px/1.7 var(--fantasy-body,system-ui); letter-spacing: 0; }
+.chat-view--agent .message-heading__copy>.file-cards { order: -1; margin: 0; width: 100%; }
+.chat-view--agent .message-edit { align-self: flex-end; width: 28px; height: 28px; flex: none; margin-top: 2px; border-radius: var(--ui-radius-sm); opacity: 0; }
+.chat-view--agent .transcript-message--user:hover .message-edit,
+.chat-view--agent .transcript-message--user:focus-within .message-edit { opacity: 1; }
+.chat-view--agent .message-edit:disabled { display: none; }
+.chat-view--agent .message-bubble__content { margin: 0; font: 14px/1.75 ui-sans-serif, system-ui, sans-serif; color: var(--ui-ink); letter-spacing: 0; }
+.chat-view--agent .message-bubble__content p { margin-bottom: 12px; }
+.chat-view--agent .message-bubble__content strong { font-weight: 600; }
+.chat-view--agent .assistant-steps li { margin-bottom: 10px; }
+.chat-view--agent .assistant-actions { opacity: 0; }
+.chat-view--agent .transcript-message--assistant:hover .assistant-actions,
+.chat-view--agent .transcript-message--assistant:focus-within .assistant-actions { opacity: 1; }
+.chat-view--agent .transcript-message--assistant { padding: 0 0 20px; margin: 0; border: 0; }
+.chat-view--agent .assistant-heading { gap: 8px; margin: 0 0 14px; font-size: 14px; }
+.chat-view--agent .assistant-heading__mark { width: 20px; height: 20px; border-radius: 0; background: transparent; }
+.chat-view--agent .assistant-heading__mark img { width: 20px; height: 20px; }
+.chat-view--agent .assistant-heading__name { font-weight: 650; color: var(--ui-ink); }
+.chat-view--agent .assistant-heading__role { font-size: 11px; color: var(--ui-muted); }
+.chat-view--agent .agent-activity { margin: 0; }
+.chat-view--agent .agent-answer.markdown-content { font-size: 14px; line-height: 1.8; }
+.chat-view--agent .assistant-actions { margin: 12px 0 0; min-height: 28px; }
+.chat-view--agent .assistant-actions__feedback { height: 28px; }
+.chat-view--agent .assistant-actions__feedback button,.chat-view--agent .assistant-actions__more { width: 28px; height: 28px; border-radius: var(--ui-radius-sm); }
+.chat-view--agent .assistant-actions svg { width: 15px; height: 15px; }
+.chat-view--agent .agent-timeline { gap: 12px; }
+.chat-view--agent .chat-view__composer-wrap { padding-top: 12px; }
+@media(max-width:700px) { .chat-view--agent .chat-view__transcript { width: calc(100% - 32px); }.chat-view--agent .transcript-message--user .message-heading { max-width: 92%; }.chat-view--agent .assistant-heading__role { max-width: 45vw; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } }
+@media (hover: none), (pointer: coarse) {
+  .chat-view--agent .message-edit,
+  .chat-view--agent .assistant-actions { opacity: 1; }
+}

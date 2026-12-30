@@ -1,0 +1,389 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createApplication } from '../server/app.js'
+import { openDatabase, releaseDatabase } from '../server/database.js'
+import { createLabGroups, searchTerms } from '../server/lab-groups.js'
+import { LAB_GROUP_SEEDS } from '../server/lab-group-seeds.js'
+import { extractPage, fetchSnapshot } from '../server/link-snapshot.js'
+import { createCloudProxy } from '../server/cloud-proxy.js'
+
+/** A model that streams a canned answer in small pieces and reports usage at the end. */
+function fakeProvider(calls) {
+  return {
+    models: async () => ({ data: [{ id: 'test-model' }], defaultModel: 'test-model' }),
+    resolveModel: async requested => requested || 'test-model',
+    async completion(body) {
+      calls.push(body)
+      await calls.gate
+      const answer = calls.answer ?? '大概率是过拟合[1]。编号[9]没有对应的资料。'
+      const encoder = new TextEncoder()
+      const events = [...answer.match(/.{1,5}/gsu)].map(piece => `data: ${JSON.stringify({ choices: [{ delta: { content: piece } }] })}\n\n`)
+      events.push(`data: ${JSON.stringify({ choices: [], usage: { prompt_tokens: 300, completion_tokens: 40, total_tokens: 340 } })}\n\n`, 'data: [DONE]\n\n')
+      return new Response(new ReadableStream({ start(controller) { for (const event of events) controller.enqueue(encoder.encode(event)); controller.close() } }), { headers: { 'content-type': 'text/event-stream' } })
+    },
+  }
+}
+
+async function fixture(t) {
+  const root = await mkdtemp(join(tmpdir(), 'fantasy-groups-'))
+  const dataDir = join(root, 'data')
+  const calls = []
+  const snapshots = []
+  const app = await createApplication({
+    root, dataDir, host: '127.0.0.1', port: 0, model: { apiKey: 'test' },
+    runtime: {}, maxConcurrentRuns: 1, maxModelCalls: 5, maxTokens: 10000, maxOutputTokens: 1000,
+    auth: { adminEmails: ['admin@example.com'], allowGuests: false },
+  }, {
+    runtime: { check: async () => ({ available: true }) },
+    provider: fakeProvider(calls),
+    linkSnapshot: async url => { snapshots.push(url); return { url, title: 'AKShare 文档', description: '开源的 Python 金融数据接口库', text: '日线行情接口的 adjust 参数：qfq 为前复权，hfq 为后复权。' } },
+  })
+  const base = await app.listen(0)
+  t.after(async () => { await app.close(); await rm(root, { recursive: true, force: true }) })
+  const request = async (path, { cookie, body, method = body === undefined ? 'GET' : 'POST' } = {}) => {
+    const response = await fetch(base + path, { method, headers: { ...(cookie ? { Cookie: cookie } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body) })
+    return { status: response.status, data: await response.json(), cookie: response.headers.get('set-cookie')?.split(';')[0] }
+  }
+  const admin = (await request('/api/auth/register', { body: { email: 'admin@example.com', password: 'test-password-123', displayName: 'Admin' } })).cookie
+  const codes = (await request('/api/admin/invites', { cookie: admin, body: { count: 3, plan: 'pro' } })).data.invites.map(invite => invite.code)
+  const account = async (email, displayName, inviteCode) => (await request('/api/auth/register', { body: { email, password: 'test-password-123', displayName, inviteCode } })).cookie
+  const people = { admin, alice: await account('alice@example.com', '林舟', codes[0]), bob: await account('bob@example.com', '周屿', codes[1]), carol: await account('carol@example.com', '小北', codes[2]) }
+  const sql = async (statement, ...params) => {
+    const db = await openDatabase(dataDir)
+    try { return db.prepare(statement).run(...params) } finally { releaseDatabase(dataDir) }
+  }
+  const settle = async (slug, cookie, id) => {
+    for (let i = 0; i < 100; i++) {
+      const message = (await request(`/api/groups/${slug}`, { cookie })).data.messages?.find(item => item.id === id)
+      if (message && message.status !== 'streaming') return message
+      await new Promise(resolve => setTimeout(resolve, 20))
+    }
+    throw new Error('answer did not finish')
+  }
+  return { base, request, sql, settle, calls, snapshots, ...people }
+}
+
+const APPLICATION = { name: '量化兴趣小组', slug: 'quant-lab', description: '从一个交易想法到一份可信的回测。', field: 'quant', tags: '量化，回测', visibility: 'public', agentName: '量化助教', agentInstructions: '优先引用资料架，涉及个股时说明不构成投资建议。' }
+
+async function liveGroup(context) {
+  const { request, admin, alice } = context
+  const applied = await request('/api/groups', { cookie: alice, body: APPLICATION })
+  assert.equal(applied.status, 201)
+  const approved = await request(`/api/admin/lab-groups/${applied.data.group.id}`, { cookie: admin, method: 'PATCH', body: { action: 'approve' } })
+  assert.equal(approved.status, 200)
+  return approved.data.group
+}
+
+test('only Pro accounts apply, one application waits at a time, and admins decide', async t => {
+  const context = await fixture(t)
+  const { request, sql, admin, alice, bob, carol } = context
+  assert.equal((await request('/api/groups', { body: APPLICATION })).status, 401)
+  await sql("UPDATE users SET plan = 'free' WHERE email = 'carol@example.com'")
+  assert.equal((await request('/api/groups', { cookie: carol, body: APPLICATION })).data.error.code, 'PRO_REQUIRED')
+  for (const [field, value, code] of [['slug', 'Bad Slug', 'INVALID_GROUP_SLUG'], ['slug', 'new', 'INVALID_GROUP_SLUG'], ['agentName', '量化 助教', 'INVALID_AGENT_NAME'], ['field', 'cooking', 'INVALID_GROUP_FIELD'], ['tags', 'a,b,c,d,e,f', 'INVALID_GROUP_TAGS'], ['name', '', 'INVALID_GROUP_NAME']]) {
+    assert.equal((await request('/api/groups', { cookie: alice, body: { ...APPLICATION, [field]: value } })).data.error.code, code, `${field}=${value}`)
+  }
+  const applied = await request('/api/groups', { cookie: alice, body: APPLICATION })
+  assert.equal(applied.status, 201)
+  assert.equal(applied.data.group.status, 'pending')
+  assert.deepEqual(applied.data.group.tags, ['量化', '回测'])
+  assert.equal((await request('/api/groups', { cookie: alice, body: { ...APPLICATION, slug: 'quant-two' } })).data.error.code, 'APPLICATION_PENDING')
+  assert.equal((await request('/api/groups', { cookie: bob, body: APPLICATION })).data.error.code, 'GROUP_SLUG_TAKEN')
+
+  // A pending group is the owner's (and the admins') alone.
+  assert.equal((await request('/api/groups/quant-lab')).status, 404)
+  assert.equal((await request('/api/groups/quant-lab', { cookie: bob })).status, 404)
+  assert.equal((await request('/api/groups/quant-lab', { cookie: alice })).data.role, 'owner')
+  assert.equal((await request('/api/groups', { cookie: alice })).data.applications[0].status, 'pending')
+  assert.equal((await request('/api/groups')).data.groups.length, 0)
+
+  const queue = await request('/api/admin/lab-groups?status=pending', { cookie: admin })
+  assert.equal(queue.data.counts.pending, 1)
+  assert.equal(queue.data.groups[0].owner.email, 'alice@example.com')
+  assert.equal(queue.data.groups[0].agentInstructions, APPLICATION.agentInstructions)
+  assert.equal((await request('/api/admin/lab-groups', { cookie: bob })).status, 403)
+  const id = applied.data.group.id
+  assert.equal((await request(`/api/admin/lab-groups/${id}`, { cookie: admin, method: 'PATCH', body: { action: 'reject' } })).data.error.code, 'INVALID_REVIEW_NOTE')
+  const rejected = await request(`/api/admin/lab-groups/${id}`, { cookie: admin, method: 'PATCH', body: { action: 'reject', note: '简介太短，补充一下小组聊什么。' } })
+  assert.equal(rejected.data.group.status, 'rejected')
+  assert.equal((await request('/api/groups', { cookie: alice })).data.applications[0].reviewNote, '简介太短，补充一下小组聊什么。')
+
+  const resubmitted = await request('/api/groups/quant-lab', { cookie: alice, method: 'PATCH', body: { description: '从交易想法到可信的回测，一起读资料、跑策略。', resubmit: true } })
+  assert.equal(resubmitted.data.group.status, 'pending')
+  const approved = await request(`/api/admin/lab-groups/${id}`, { cookie: admin, method: 'PATCH', body: { action: 'approve' } })
+  assert.equal(approved.data.group.status, 'active')
+  assert.equal(approved.data.group.room, 'Q01')
+  assert.equal((await request(`/api/admin/lab-groups/${id}`, { cookie: admin, method: 'PATCH', body: { action: 'approve' } })).data.error.code, 'INVALID_GROUP_STATE')
+
+  const discover = await request('/api/groups?offset=-480')
+  assert.equal(discover.data.groups.length, 1)
+  assert.equal(discover.data.groups[0].members, 1)
+  assert.equal(discover.data.groups[0].agentInstructions, undefined, 'visitors never see the assistant instructions')
+  assert.equal(discover.data.mine, undefined)
+  const detail = await request('/api/groups/quant-lab', { cookie: alice })
+  assert.equal(detail.data.messages.at(-1).body, '小组通过审核，已上线')
+  assert.equal(detail.data.group.inviteToken.length > 10, true)
+})
+
+test('visitors see a limited preview; members talk and the assistant answers from the shelf', async t => {
+  const context = await fixture(t)
+  const { request, settle, calls, alice, bob } = context
+  await liveGroup(context)
+  const notes = [
+    ['新手最常见的 6 个坑', '1. 未来函数。\n2. 过拟合：在同一段数据上既挑参数又评估收益，回测越好看，实盘越差。\n3. 忽略交易成本。'],
+    ['Walk-forward 分析', '把历史切成窗口，前段选参数，后段检验，再整体滚动。'],
+    ['推荐书单', '《打开量化投资的黑箱》'],
+    ['A 股交易成本', '印花税只在卖出时收 0.05%。'],
+  ]
+  for (const [title, body] of notes) assert.equal((await request('/api/groups/quant-lab/resources', { cookie: alice, body: { kind: 'note', title, body } })).status, 201)
+  assert.equal((await request('/api/groups/quant-lab/resources', { cookie: bob, body: { kind: 'note', title: 'x', body: 'y' } })).data.error.code, 'GROUP_MANAGER_REQUIRED')
+
+  // Visitors: the full table of contents, the first three opened, the rest locked.
+  const preview = await request('/api/groups/quant-lab')
+  assert.equal(preview.data.role, 'visitor')
+  const shelfItems = preview.data.sections.flatMap(section => section.resources)
+  assert.deepEqual(shelfItems.map(item => Boolean(item.locked)), [false, false, false, true])
+  assert.equal(shelfItems[3].summary, undefined)
+  assert.equal((await request(`/api/groups/quant-lab/resources/${shelfItems[3].id}`)).data.error.code, 'SIGN_IN_TO_VIEW')
+  assert.equal((await request(`/api/groups/quant-lab/resources/${shelfItems[0].id}`)).data.resource.body.includes('过拟合'), true)
+  assert.equal((await request('/api/groups/quant-lab/messages', { body: { body: 'hi' } })).status, 401)
+  assert.equal((await request('/api/groups/quant-lab/events?after=0')).status, 401)
+
+  assert.equal((await request('/api/groups/quant-lab/messages', { cookie: bob, body: { body: '你好' } })).data.error.code, 'GROUP_JOIN_REQUIRED')
+  assert.equal((await request('/api/groups/quant-lab/members', { cookie: bob, body: {} })).data.role, 'member')
+
+  let release
+  calls.gate = new Promise(resolve => { release = resolve })
+  const asked = await request('/api/groups/quant-lab/messages', { cookie: bob, body: { body: '@量化助教 回测收益很高但实盘亏钱，这算过拟合吗？' } })
+  assert.equal(asked.status, 201)
+  assert.deepEqual(asked.data.message.mentions, ['agent'])
+  assert.equal(asked.data.answer.status, 'streaming')
+  assert.equal((await request('/api/groups/quant-lab/messages', { cookie: bob, body: { body: '@量化助教 再问一个' } })).data.error.code, 'ANSWER_IN_PROGRESS')
+  release()
+  const answer = await settle('quant-lab', bob, asked.data.answer.id)
+  assert.equal(answer.status, 'done')
+  assert.equal(answer.body, '大概率是过拟合[1]。编号没有对应的资料。', 'markers without a source are dropped')
+  assert.deepEqual(answer.citations.map(item => [item.n, item.title]), [[1, '新手最常见的 6 个坑']])
+  assert.equal(answer.totalTokens, 340)
+  assert.equal(answer.replyTo, asked.data.message.id)
+  const prompt = calls.at(-1).messages
+  assert.match(prompt[0].content, /量化助教/)
+  assert.match(prompt[0].content, /优先引用资料架/)
+  assert.match(prompt[1].content, /\[1\]《新手最常见的 6 个坑》（笔记）/)
+  assert.match(prompt[1].content, /提问者：周屿/)
+  assert.equal(calls.at(-1).stream, true)
+  const usage = await request('/api/account/usage', { cookie: bob })
+  assert.equal(usage.data.weekly.used, 340, 'the asker pays for the answer')
+
+  // The visitor's preview is capped at the newest 20 messages.
+  for (let i = 0; i < 22; i++) await context.sql("INSERT INTO lab_group_messages (id, group_id, seq, rev, author_id, kind, body, created_at) SELECT ?, id, last_seq + 1, last_seq + 1, owner_id, 'user', ?, ? FROM lab_groups WHERE slug = 'quant-lab'", `bulk-${i}`, `第 ${i} 条`, new Date().toISOString()).then(() => context.sql("UPDATE lab_groups SET last_seq = last_seq + 1 WHERE slug = 'quant-lab'"))
+  const capped = await request('/api/groups/quant-lab')
+  assert.equal(capped.data.messages.length, 20)
+  assert.equal(capped.data.messages.at(-1).body, '第 21 条')
+  assert.equal(capped.data.preview.messages >= 24, true)
+})
+
+test('private questions stay private until shared; owners collect answers onto the shelf', async t => {
+  const context = await fixture(t)
+  const { request, settle, alice, bob, carol } = context
+  await liveGroup(context)
+  await request('/api/groups/quant-lab/resources', { cookie: alice, body: { kind: 'note', title: '交易成本', body: '印花税只在卖出时收 0.05%，佣金按券商费率。' } })
+  for (const cookie of [bob, carol]) await request('/api/groups/quant-lab/members', { cookie, body: {} })
+
+  context.calls.answer = '卖出时收 0.05% 的印花税[1]。'
+  const asked = await request('/api/groups/quant-lab/messages', { cookie: bob, body: { body: '印花税怎么收？', private: true } })
+  assert.equal(asked.data.message.private, true)
+  await settle('quant-lab', bob, asked.data.answer.id)
+  const others = await request('/api/groups/quant-lab', { cookie: carol })
+  assert.equal(others.data.messages.some(message => message.private || message.id === asked.data.message.id), false)
+  assert.equal((await request(`/api/groups/quant-lab/shares/${asked.data.message.pairId}`, { cookie: carol, body: {} })).status, 404)
+
+  const shared = await request(`/api/groups/quant-lab/shares/${asked.data.message.pairId}`, { cookie: bob, body: {} })
+  assert.equal(shared.status, 200)
+  assert.deepEqual(shared.data.messages.map(message => message.kind), ['system', 'user', 'agent'])
+  assert.equal(shared.data.messages[0].body, '周屿分享了一段私下问答')
+  const visible = (await request('/api/groups/quant-lab', { cookie: carol })).data.messages
+  const tail = visible.slice(-3)
+  assert.deepEqual(tail.map(message => message.id), shared.data.messages.map(message => message.id))
+  assert.equal(tail.every(message => !message.private), true)
+
+  assert.equal((await request(`/api/groups/quant-lab/messages/${asked.data.answer.id}/collect`, { cookie: bob, body: {} })).data.error.code, 'GROUP_MANAGER_REQUIRED')
+  const collected = await request(`/api/groups/quant-lab/messages/${asked.data.answer.id}/collect`, { cookie: alice, body: {} })
+  assert.equal(collected.status, 201)
+  assert.equal(collected.data.resource.kind, 'qa')
+  assert.equal(collected.data.resource.title, '印花税怎么收？')
+  assert.equal((await request(`/api/groups/quant-lab/messages/${asked.data.answer.id}/collect`, { cookie: alice, body: {} })).data.error.code, 'ALREADY_SAVED')
+  const shelf = (await request('/api/groups/quant-lab/resources', { cookie: carol })).data.sections
+  assert.deepEqual(shelf.map(section => section.title), ['资料', '精选问答'])
+  const qa = (await request(`/api/groups/quant-lab/resources/${collected.data.resource.id}`, { cookie: carol })).data.resource
+  assert.equal(qa.answer, '卖出时收 0.05% 的印花税[1]。')
+  assert.equal(qa.citations[0].title, '交易成本')
+
+  // Authors delete their own messages; members cannot delete others'.
+  assert.equal((await request(`/api/groups/quant-lab/messages/${asked.data.message.id}`, { cookie: carol, method: 'DELETE' })).data.error.code, 'MESSAGE_NOT_YOURS')
+  assert.equal((await request(`/api/groups/quant-lab/messages/${asked.data.message.id}`, { cookie: bob, method: 'DELETE' })).status, 200)
+  assert.equal((await request('/api/groups/quant-lab', { cookie: carol })).data.messages.some(message => message.id === asked.data.message.id), false)
+})
+
+test('links are saved as snapshots, Skills install for members, and sections keep their order', async t => {
+  const context = await fixture(t)
+  const { request, alice, bob, snapshots } = context
+  await liveGroup(context)
+  await request('/api/groups/quant-lab/members', { cookie: bob, body: {} })
+  for (const url of ['http://127.0.0.1/admin', 'http://169.254.169.254/latest', 'file:///etc/passwd', 'http://intranet.local/x', 'not a url']) {
+    assert.equal((await request('/api/groups/quant-lab/resources', { cookie: alice, body: { kind: 'link', url } })).data.error.code, 'INVALID_LINK', url)
+  }
+  const link = await request('/api/groups/quant-lab/resources', { cookie: alice, body: { kind: 'link', url: 'https://akshare.akfamily.xyz/' } })
+  assert.equal(link.data.resource.fetchStatus, 'pending')
+  let fetched
+  for (let i = 0; i < 50 && fetched?.fetchStatus !== 'done'; i++) {
+    await new Promise(resolve => setTimeout(resolve, 20))
+    fetched = (await request(`/api/groups/quant-lab/resources/${link.data.resource.id}`, { cookie: bob })).data.resource
+  }
+  assert.deepEqual(snapshots, ['https://akshare.akfamily.xyz/'])
+  assert.equal(fetched.title, 'AKShare 文档')
+  assert.equal(fetched.domain, 'akshare.akfamily.xyz')
+  assert.match(fetched.snapshot, /后复权/)
+
+  const skillFile = Buffer.from('---\nname: backtest-report\ndescription: 读入每日收益，生成回测报告。\n---\n\n# 回测报告\n按步骤生成 HTML 报告。').toString('base64')
+  const skill = await request('/api/groups/quant-lab/resources', { cookie: alice, body: { kind: 'skill', files: [{ path: 'backtest-report/SKILL.md', contentBase64: skillFile }] } })
+  assert.equal(skill.status, 201)
+  assert.equal(skill.data.resource.skill.name, 'backtest-report')
+  assert.equal((await request('/api/groups/quant-lab/resources', { cookie: alice, body: { kind: 'skill', files: [{ path: 'SKILL.md', contentBase64: skillFile }] } })).data.error.code, 'SKILL_ALREADY_SHELVED')
+  const installed = await request(`/api/groups/quant-lab/resources/${skill.data.resource.id}/install`, { cookie: bob, body: {} })
+  assert.equal(installed.status, 201)
+  assert.ok((await request('/api/skills', { cookie: bob })).data.skills.some(item => item.name === 'backtest-report'))
+  assert.equal((await request(`/api/groups/quant-lab/resources/${skill.data.resource.id}/install`, { cookie: bob, body: {} })).data.error.code, 'SKILL_EXISTS')
+  const builtin = (await request('/api/skills', { cookie: alice })).data.skills.find(item => item.builtin)
+  const shelved = await request('/api/groups/quant-lab/resources', { cookie: alice, body: { kind: 'skill', skillId: builtin.id } })
+  assert.equal(shelved.data.resource.skill.builtin, true)
+  assert.equal((await request(`/api/groups/quant-lab/resources/${shelved.data.resource.id}/install`, { cookie: bob, body: {} })).data.error.code, 'SKILL_BUILTIN')
+
+  const tools = (await request('/api/groups/quant-lab/sections', { cookie: alice, body: { title: '工具' } })).data.section
+  assert.equal((await request(`/api/groups/quant-lab/resources/${skill.data.resource.id}`, { cookie: alice, method: 'PATCH', body: { sectionId: tools.id } })).status, 200)
+  await request(`/api/groups/quant-lab/sections/${tools.id}`, { cookie: alice, method: 'PATCH', body: { position: 0 } })
+  const sections = (await request('/api/groups/quant-lab/resources', { cookie: bob })).data.sections
+  assert.deepEqual(sections.map(section => section.title), ['工具', '资料'])
+  assert.deepEqual(sections[0].resources.map(item => item.title), ['backtest-report'])
+  assert.equal((await request(`/api/groups/quant-lab/sections/${tools.id}`, { cookie: alice, method: 'DELETE' })).data.error.code, 'SECTION_NOT_EMPTY')
+  assert.equal((await request(`/api/groups/quant-lab/resources/${skill.data.resource.id}`, { cookie: alice, method: 'DELETE' })).status, 200)
+  assert.equal((await request(`/api/groups/quant-lab/sections/${tools.id}`, { cookie: alice, method: 'DELETE' })).status, 200)
+})
+
+test('the event stream replays changes after its cursor, then streams live ones', async t => {
+  const context = await fixture(t)
+  const { base, request, alice, bob } = context
+  await liveGroup(context)
+  await request('/api/groups/quant-lab/members', { cookie: bob, body: {} })
+  const cursor = (await request('/api/groups/quant-lab', { cookie: bob })).data.cursor
+  await request('/api/groups/quant-lab/messages', { cookie: alice, body: { body: '先发的一条' } })
+  const controller = new AbortController()
+  const response = await fetch(`${base}/api/groups/quant-lab/events?after=${cursor}`, { headers: { Cookie: bob }, signal: controller.signal })
+  assert.equal(response.headers.get('content-type'), 'text/event-stream; charset=utf-8')
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let received = ''
+  const until = async pattern => {
+    while (!pattern.test(received)) {
+      const { value, done } = await reader.read()
+      if (done) throw new Error('stream ended')
+      received += decoder.decode(value, { stream: true })
+    }
+  }
+  await until(/先发的一条/)
+  await request('/api/groups/quant-lab/messages', { cookie: alice, body: { body: '实时的一条' } })
+  await until(/实时的一条/)
+  assert.match(received, /^id: \d+$/m)
+  controller.abort()
+})
+
+test('archived groups are read-only for members and gone for everyone else', async t => {
+  const context = await fixture(t)
+  const { request, admin, alice, bob, carol } = context
+  const group = await liveGroup(context)
+  await request('/api/groups/quant-lab/members', { cookie: bob, body: {} })
+  assert.equal((await request(`/api/admin/lab-groups/${group.id}`, { cookie: admin, method: 'PATCH', body: { action: 'archive', note: '长期没有活动' } })).data.group.status, 'archived')
+  assert.equal((await request('/api/groups/quant-lab')).status, 404)
+  assert.equal((await request('/api/groups/quant-lab', { cookie: carol })).status, 404)
+  assert.equal((await request('/api/groups/quant-lab', { cookie: bob })).data.group.status, 'archived')
+  assert.equal((await request('/api/groups/quant-lab/messages', { cookie: bob, body: { body: '还在吗' } })).data.error.code, 'GROUP_NOT_ACTIVE')
+  assert.equal((await request('/api/groups/quant-lab', { cookie: alice, method: 'PATCH', body: { name: '改名' } })).data.error.code, 'GROUP_NOT_ACTIVE')
+  assert.equal((await request('/api/groups', { cookie: bob })).data.mine[0].status, 'archived')
+  assert.equal((await request(`/api/admin/lab-groups/${group.id}`, { cookie: admin, method: 'PATCH', body: { action: 'restore' } })).data.group.room, 'Q01', 'a restored group keeps its room')
+})
+
+test('private groups are reachable only through their invite link', async t => {
+  const context = await fixture(t)
+  const { request, admin, alice, bob } = context
+  const applied = await request('/api/groups', { cookie: alice, body: { ...APPLICATION, slug: 'quiet-room', visibility: 'private' } })
+  await request(`/api/admin/lab-groups/${applied.data.group.id}`, { cookie: admin, method: 'PATCH', body: { action: 'approve' } })
+  assert.equal((await request('/api/groups')).data.groups.length, 0)
+  assert.equal((await request('/api/groups/quiet-room', { cookie: bob })).status, 404)
+  const token = (await request('/api/groups/quiet-room', { cookie: alice })).data.group.inviteToken
+  assert.equal((await request('/api/groups/quiet-room/members', { cookie: bob, body: { invite: 'wrong' } })).status, 404)
+  const invited = await request(`/api/groups/quiet-room?invite=${token}`, { cookie: bob })
+  assert.equal(invited.data.role, 'invited')
+  assert.deepEqual(invited.data.messages, [])
+  assert.equal((await request('/api/groups/quiet-room/members', { cookie: bob, body: { invite: token } })).data.role, 'member')
+  const reset = await request('/api/groups/quiet-room/invite', { cookie: alice, body: {} })
+  assert.notEqual(reset.data.inviteToken, token)
+})
+
+test('search terms split Chinese questions into trigram runs', () => {
+  assert.deepEqual(searchTerms('@量化助教 过拟合吗'), ['过拟合', '拟合吗'])
+  assert.deepEqual(searchTerms('What is walk-forward?'), ['what', 'walk-forward'])
+})
+
+test('page extraction keeps readable text and drops scripts and navigation', () => {
+  const page = extractPage('<html><head><title>AKShare &amp; 数据</title><meta name="description" content="金融数据接口"></head><body><nav>菜单</nav><main><h1>复权</h1><p>qfq 为前复权</p><script>alert(1)</script><ul><li>hfq</li></ul></main></body></html>')
+  assert.equal(page.title, 'AKShare & 数据')
+  assert.equal(page.description, '金融数据接口')
+  assert.equal(page.text, '复权\nqfq 为前复权\n- hfq')
+})
+
+test('snapshots refuse private destinations, including through redirects', async () => {
+  await assert.rejects(fetchSnapshot('http://10.0.0.5/'), { code: 'LINK_NOT_PUBLIC' })
+  const redirecting = async url => (url.hostname === 'example.com' ? { redirect: new URL('http://127.0.0.1/secret') } : { type: 'text/html', body: Buffer.from('<title>x</title>') })
+  await assert.rejects(fetchSnapshot('https://example.com/', { fetchPage: redirecting }), { code: 'LINK_NOT_PUBLIC' })
+  const plain = await fetchSnapshot('https://example.com/a.txt', { fetchPage: async () => ({ type: 'text/plain; charset=utf-8', body: Buffer.from('第一行\r\n\r\n\r\n第二行') }) })
+  assert.equal(plain.text, '第一行\n\n第二行')
+})
+
+test('the desktop forwards groups to the cloud and leaves their event streams open', async () => {
+  const seen = []
+  const proxy = createCloudProxy({ url: 'https://cloud.example', token: () => 'token-1234567890abcdef', fetchImpl: async (url, init) => {
+    seen.push([String(url), init.headers.Authorization])
+    return new Response('data: {}\n\n', { headers: { 'content-type': 'text/event-stream' } })
+  } })
+  const chunks = []
+  const res = { headers: {}, writeHead(status, headers) { this.status = status; Object.assign(this.headers, headers) }, write(chunk) { chunks.push(Buffer.from(chunk).toString()) }, end() { this.ended = true }, once() {} }
+  const req = { method: 'GET', headers: { accept: 'text/event-stream' } }
+  assert.equal(await proxy.route(req, res, '/api/groups/quant-lab/events', '?after=3'), true)
+  assert.deepEqual(seen, [['https://cloud.example/api/groups/quant-lab/events?after=3', 'Bearer token-1234567890abcdef']])
+  assert.equal(res.headers['X-Accel-Buffering'], 'no')
+  assert.equal(chunks.join(''), 'data: {}\n\n')
+  assert.equal(await proxy.route(req, res, '/api/runs', ''), false)
+})
+
+test('example groups are written once, with answers citing their own shelf', async t => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'fantasy-group-seeds-'))
+  t.after(async () => { releaseDatabase(dataDir); await rm(dataDir, { recursive: true, force: true }) })
+  const db = await openDatabase(dataDir)
+  const open = () => createLabGroups({ db, dataDir, provider: {}, tokenQuota: {}, skills: {}, seed: true })
+  const groups = open()
+  open()
+  const listed = groups.discover(null, 0).groups
+  assert.equal(listed.length, LAB_GROUP_SEEDS.length, 'a second start writes nothing more')
+  assert.deepEqual(listed.map(group => group.room), ['A01', 'Q01', 'S01', 'C01', 'L01', 'H01'])
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM users WHERE id LIKE 'seed-person-%' AND (email IS NOT NULL OR status != 'disabled')").get().n, 0, 'placeholder members cannot sign in')
+  const { messages } = groups.detail(null, 'quant-101')
+  const answer = messages.find(message => message.kind === 'agent' && message.savedResourceId)
+  assert.ok(answer.citations.length > 0)
+  for (const citation of answer.citations) assert.ok(answer.body.includes(`[${citation.n}]`))
+  const shelf = groups.shelf(null, 'quant-101').sections.flatMap(section => section.resources.map(resource => resource.id))
+  assert.ok(answer.citations.every(citation => shelf.includes(citation.resourceId)))
+  assert.ok(shelf.includes(answer.savedResourceId), 'the featured answer is on the shelf')
+})

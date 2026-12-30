@@ -1,0 +1,52 @@
+#!/bin/sh
+# hdiutil, as electron-builder's DMG step sees it (scripts/build-desktop.mjs puts this folder first
+# on PATH only for that step). On build machines with endpoint-security agents (JdEdr, Sangfor EAIO)
+# a freshly mounted image is held open while they scan the newly signed binaries on it, so plain
+# unmounts fail with "Resource busy": `create -srcfolder` (which mounts, copies and unmounts
+# internally) fails, and so does electron-builder's own detach. Here
+#   create -srcfolder  makes an empty image, mounts it itself, copies with ditto, detaches by force;
+#   detach             is retried with -force.
+# Everything else goes straight to hdiutil.
+real=/usr/bin/hdiutil
+
+detach_forced() {
+  for attempt in 1 2 3 4 5 6; do
+    "$real" detach "$1" -force >/dev/null 2>&1 && return 0
+    sleep 3
+  done
+  "$real" detach "$1" -force
+}
+
+case "$1" in
+  create)
+    src="" volname="" fs="HFS+" format="UDRW" image="" prev=""
+    for arg in "$@"; do
+      case "$prev" in
+        -srcfolder) src="$arg" ;;
+        -volname) volname="$arg" ;;
+        -fs) fs="$arg" ;;
+        -format) format="$arg" ;;
+      esac
+      prev="$arg"; image="$arg"
+    done
+    [ -n "$src" ] || exec "$real" "$@"
+    # Room for the app plus 25% and 50 MB: electron-builder resizes the image afterwards anyway.
+    kb=$(du -sk "$src" | awk '{print $1}')
+    mb=$(( kb * 125 / 100 / 1024 + 50 ))
+    # An empty read-write image (UDRW, what electron-builder asks for); -format needs -srcfolder.
+    [ "$format" = "UDRW" ] || exec "$real" "$@"
+    "$real" create -size "${mb}m" -fs "$fs" -volname "$volname" -type UDIF -quiet "$image" || exit $?
+    mnt=$(mktemp -d /private/tmp/fantasy-dmg.XXXXXX)
+    "$real" attach "$image" -readwrite -nobrowse -noautoopen -noverify -mountpoint "$mnt" -quiet || { rm -rf "$image"; rmdir "$mnt"; exit 1; }
+    /usr/bin/ditto "$src" "$mnt/$(basename "$src")"; copied=$?
+    detach_forced "$mnt"; detached=$?
+    rmdir "$mnt" 2>/dev/null
+    [ $copied -eq 0 ] && [ $detached -eq 0 ] || { rm -f "$image"; exit 1; }
+    exit 0 ;;
+  detach)
+    "$real" "$@" && exit 0
+    target=""; for arg in "$@"; do case "$arg" in -*|detach) ;; *) target="$arg" ;; esac; done
+    detach_forced "$target" ;;
+  *)
+    exec "$real" "$@" ;;
+esac

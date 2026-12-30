@@ -1,0 +1,31 @@
+1
+00:00:00,000 --> 00:00:04,000
+NeoHub · An AI workspace for shared interests
+
+2
+00:00:04,000 --> 00:00:09,000
+Ask Chat to turn a riverside sighting into field notes.
+
+3
+00:00:09,000 --> 00:00:14,000
+Illustrate the kingfisher in a woodblock style.
+
+4
+00:00:14,000 --> 00:00:19,000
+Pick last week’s notes and illustration from the Library for a new field card.
+
+5
+00:00:19,000 --> 00:00:24,000
+Describe your changes to the card in Build.
+
+6
+00:00:24,000 --> 00:00:29,000
+Compare notes with the birding group. Add references to the shared shelf.
+
+7
+00:00:29,000 --> 00:00:32,000
+Review groups and manage access.
+
+8
+00:00:32,000 --> 00:00:36,000
+Create with AI. Find your people. Keep your work.

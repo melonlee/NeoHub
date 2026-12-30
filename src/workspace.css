@@ -1,0 +1,270 @@
+/* Shared geometry and palette for the conversation workspace. Component
+   refinements own their internal typography and controls. */
+:root {
+  --ui-surface: #fff;
+  --ui-ink: #252a33;
+  --ui-ink-strong: #090a0d;
+  --ui-sub: #525865;
+  --ui-muted: #737c89;
+  --ui-placeholder: #97a0ab;
+  --ui-line: #ebedef;
+  --ui-field-line: #d3d7dd;
+  --ui-soft: #f9fafb;
+  --ui-soft-hover: #f4f5f6;
+  --ui-selected: #ebedef;
+  /* One neutral ink accent keeps the product grounded across workspace, lab,
+     learning, and public pages. Semantic success/danger/warning colors below
+     remain separate so status is still legible. */
+  --ui-accent: #171717;
+  --ui-accent-hover: #343434;
+  --ui-accent-soft: rgb(23 23 23 / 6%);
+  --ui-accent-line: rgb(23 23 23 / 20%);
+  --ui-focus-ring: rgb(23 23 23 / 18%);
+  --ui-success: hsl(142 71% 45%);
+  --ui-success-soft: hsl(142 71% 45% / 0.1);
+  /* MessageProcessingStatus in JoyAgent uses muted text on a clear surface. */
+  --ui-running: #737c89;
+  --ui-running-soft: transparent;
+  --ui-danger: hsl(0 73% 58%);
+  --ui-danger-strong: hsl(0 84.2% 60.2%);
+  --ui-danger-soft: hsl(0 73% 58% / 0.1);
+  --ui-warning: hsl(38 76% 48%);
+  --ui-warning-soft: hsl(38 76% 48% / 0.1);
+  --ui-shadow: 0 8px 28px rgb(37 42 51 / 8%);
+  --ui-shadow-dialog: 0 0 24px rgb(37 42 51 / 12%);
+  --ui-radius-sm: 8px;
+  --ui-radius-md: 12px;
+  --ui-radius-lg: 16px;
+  --ui-ease: cubic-bezier(.2, .7, .2, 1);
+  --workspace-gutter: 16px;
+  color: var(--ui-ink);
+}
+
+.app-shell:not(.app-shell--signup):not(.app-shell--login) {
+  height: 100vh;
+  height: var(--workspace-height, 100dvh);
+  min-height: 0;
+  gap: 14px;
+  padding: var(--workspace-gutter);
+  overflow: hidden;
+}
+
+.app-shell--chat .app-shell__content, .app-shell--new .app-shell__content {
+  height: 100%;
+  min-height: 0;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-lg);
+  box-shadow: var(--ui-shadow);
+  background: #fff;
+  position: relative;
+}
+
+.sidebar {
+  width: 288px;
+  min-width: 288px;
+  height: 100%;
+  min-height: 0;
+  border-radius: var(--ui-radius-lg);
+  background: #fff;
+}
+
+.chat-view,
+.new-chat-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: #fff;
+  color: var(--ui-ink);
+}
+
+.chat-view__scroll,
+.new-chat-view__scroll {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ui-field-line) transparent;
+  scroll-padding-block: 28px;
+  background: #fff;
+}
+
+.chat-view__composer-wrap,
+.new-chat-view__composer-wrap {
+  position: relative;
+  inset: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  flex: 0 0 auto;
+  padding: 16px 28px 18px;
+  pointer-events: auto;
+  background: #fff;
+  z-index: 2;
+}
+
+.chat-view__empty {
+  min-height: 280px;
+  padding: 64px 20px;
+}
+
+.workspace-topbar,
+.chat-view__topbar {
+  flex: 0 0 auto;
+  min-height: 76px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 30px;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.workspace-topbar__copy { min-width: 0; }
+.workspace-topbar__title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0;
+  color: var(--ui-ink);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -.02em;
+}
+.workspace-topbar__subtitle {
+  display: block;
+  margin: 3px 0 0;
+  color: var(--ui-muted);
+  font: 12px/1.5 ui-sans-serif, system-ui, sans-serif;
+}
+
+.workspace-topbar .chat-view__menu,
+.workspace-topbar .new-chat-view__menu,
+.chat-view__topbar .chat-view__menu {
+  position: static;
+  flex: 0 0 44px;
+  width: 44px;
+  height: 44px;
+  min-height: 44px;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-md);
+  background: #fff;
+}
+.workspace-topbar .chat-view__menu:hover, .workspace-topbar .new-chat-view__menu:hover, .chat-view__topbar .chat-view__menu:hover {
+  background: var(--ui-soft-hover);
+}
+
+/* Keep the original right-edge rail and its inward hover expansion. */
+
+.skip-to-chat {
+  position: fixed;
+  top: 8px;
+  left: 50%;
+  z-index: 400;
+  padding: 12px 18px;
+  border-radius: var(--ui-radius-sm);
+  background: #fff;
+  color: var(--ui-accent);
+  transform: translate(-50%, -160%);
+}
+.skip-to-chat:focus { transform: translate(-50%, 0); }
+
+button { -webkit-tap-highlight-color: transparent; }
+button:not(:disabled) { transition: background-color 180ms var(--ui-ease), color 180ms var(--ui-ease), border-color 180ms var(--ui-ease), box-shadow 180ms var(--ui-ease), transform 180ms var(--ui-ease); }
+button:active:not(:disabled) { translate: 0 1px; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 3px; }
+
+@keyframes workspace-reveal {
+  from { opacity: 0; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (min-width: 1600px) {
+  :root { --workspace-gutter: 20px; }
+  .sidebar { width: 308px; min-width: 308px; }
+}
+
+@media (max-width: 1100px) and (min-width: 901px) {
+  .sidebar { width: 260px; min-width: 260px; }
+  .app-shell:not(.app-shell--signup):not(.app-shell--login) { gap: 10px; }
+}
+
+@media (max-width: 900px) {
+  .app-shell:not(.app-shell--signup):not(.app-shell--login) {
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+  .app-shell--chat .app-shell__content, .app-shell--new .app-shell__content { border-radius: var(--ui-radius-lg); }
+  .sidebar {
+    width: min(340px, calc(100vw - 32px));
+    min-width: 0;
+    height: auto;
+    max-height: none;
+    top: max(8px, env(safe-area-inset-top));
+    left: max(8px, env(safe-area-inset-left));
+    bottom: max(8px, env(safe-area-inset-bottom));
+    border-radius: var(--ui-radius-lg);
+    box-shadow: var(--ui-shadow-dialog);
+  }
+  .sidebar--drawer { animation: drawer-reveal 200ms var(--ui-ease) both; }
+  .sidebar-backdrop { background: rgb(37 42 51 / 28%); backdrop-filter: blur(2px); }
+  .workspace-topbar, .chat-view__topbar { min-height: 68px; padding: 10px 72px 10px 14px; gap: 10px; }
+  .chat-view__composer-wrap, .new-chat-view__composer-wrap { padding: 12px 16px 12px; }
+}
+
+@media (max-width: 480px) {
+  .app-shell:not(.app-shell--signup):not(.app-shell--login) { padding-left: 0; padding-right: 0; padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); background: var(--ui-soft); }
+  .app-shell--chat .app-shell__content, .app-shell--new .app-shell__content { border: 0; border-radius: 0; }
+  .chat-view__composer-wrap, .new-chat-view__composer-wrap { padding: 10px 12px 12px; }
+  .workspace-topbar, .chat-view__topbar { padding-left: 12px; }
+}
+
+@keyframes drawer-reveal {
+  from { opacity: .4; transform: translateX(-24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* Lab mode entry in the workspace top bar (the overlay itself is voice-lab.css). */
+.workspace-topbar__lab { display: inline-flex; flex: none; align-items: center; gap: 7px; min-height: 36px; margin-left: auto; padding: 0 14px 0 11px; border: 1px solid var(--ui-line, #ebedef); border-radius: 999px; color: var(--ui-ink, #252a33); background: var(--ui-surface, #fff); font: inherit; font-size: 13px; font-weight: 550; cursor: pointer; transition: border-color .15s ease, background-color .15s ease; }
+.workspace-topbar__lab:hover { border-color: var(--ui-field-line, #d3d7dd); background: var(--ui-soft-hover, #f4f5f6); }
+.workspace-topbar__lab svg { flex: none; color: var(--ui-accent); }
+.workspace-topbar__lab { position: relative; }
+.workspace-topbar__lab small { margin-left: 6px; color: var(--ui-muted, #737c89); font-size: 12px; font-weight: 500; }
+.workspace-topbar__lab .build-mark--new { top: -1px; right: -1px; box-shadow: 0 0 0 2px var(--ui-surface, #fff); animation: none; }
+.workspace-topbar__lab + .workspace-topbar__new { margin-left: 8px; }
+
+@media (max-width: 600px) {
+  .workspace-topbar__lab span { display: none; }
+  .workspace-topbar__lab { width: 44px; min-height: 44px; justify-content: center; padding: 0; }
+}
+.app-shell--library .app-shell__content {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--ui-line);
+  border-radius: var(--ui-radius-lg);
+  box-shadow: var(--ui-shadow);
+  background: #fff;
+  position: relative;
+}
+@media (max-width: 480px) {
+  .app-shell--library .app-shell__content { border: 0; border-radius: 0; }
+}
+
+/* FantasyAI desktop app (macOS): room for the traffic lights, and the window
+   can be dragged by the top strip, the sidebar brand and the page top bars. */
+html.is-desktop { --desktop-titlebar: 30px; }
+html.is-desktop .app-shell { padding-top: calc(var(--desktop-titlebar) + 6px); }
+html.is-desktop body::before { content: ""; position: fixed; z-index: 2147483000; top: 0; left: 0; right: 0; height: var(--desktop-titlebar); -webkit-app-region: drag; }
+html.is-desktop .sidebar__brand, html.is-desktop .workspace-topbar, html.is-desktop .chat-view__topbar, html.is-desktop .signup-view { -webkit-app-region: drag; }
+html.is-desktop .sidebar__brand a, html.is-desktop .workspace-topbar button, html.is-desktop .workspace-topbar a, html.is-desktop .chat-view__topbar button,
+html.is-desktop .chat-view__topbar a, html.is-desktop .signup-view form, html.is-desktop .signup-view button, html.is-desktop .signup-view a, html.is-desktop .signup-view input { -webkit-app-region: no-drag; }
+html.is-desktop .signup-view__back { display: none; }
+/* Sign-in and sign-up fill the window on their own; only the drag strip sits over them. */
+html.is-desktop .app-shell.app-shell--login, html.is-desktop .app-shell.app-shell--signup { padding-top: 0; }

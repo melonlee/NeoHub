@@ -1,0 +1,35 @@
+/* Milkdown Crepe in the preview panel, in the workspace's neutral ink palette. */
+.markdown-editor .milkdown {
+  --crepe-color-background: #fff;
+  --crepe-color-on-background: var(--ui-ink, #252a33);
+  --crepe-color-surface: var(--ui-soft, #f9fafb);
+  --crepe-color-surface-low: var(--ui-soft-hover, #f4f5f6);
+  --crepe-color-on-surface: var(--ui-ink, #252a33);
+  --crepe-color-on-surface-variant: var(--ui-sub, #525865);
+  --crepe-color-outline: var(--ui-field-line, #d3d7dd);
+  --crepe-color-primary: var(--ui-accent, #171717);
+  --crepe-color-secondary: var(--ui-selected, #ebedef);
+  --crepe-color-on-secondary: var(--ui-ink-strong, #090a0d);
+  --crepe-color-inverse: #f0f0f0;
+  --crepe-color-on-inverse: #1a1a1a;
+  --crepe-color-inline-code: var(--ui-ink-strong, #090a0d);
+  --crepe-color-hover: var(--ui-soft-hover, #f4f5f6);
+  --crepe-color-selected: rgb(23 23 23 / 10%);
+  --crepe-color-inline-area: var(--ui-selected, #ebedef);
+  --crepe-base-font-size: 15px;
+  --crepe-font-title: var(--fantasy-body, -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif);
+  --crepe-font-default: var(--fantasy-body, -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif);
+  --crepe-font-code: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --crepe-shadow-1: 0 1px 3px rgb(37 42 51 / 10%), 0 1px 2px rgb(37 42 51 / 8%);
+  --crepe-shadow-2: var(--ui-shadow-dialog, 0 0 24px rgb(37 42 51 / 12%));
+  min-height: 100%;
+}
+/* Room on the left for the block handle; less of the full-page margin. */
+.markdown-editor .milkdown .ProseMirror { min-height: 100%; padding: 22px 28px 80px 56px; }
+.markdown-editor .milkdown .ProseMirror :is(h1, h2, h3) { font-weight: 640; letter-spacing: -.01em; }
+.markdown-editor .milkdown .ProseMirror h1 { font-size: 30px; line-height: 40px; }
+.markdown-editor .milkdown .ProseMirror h2 { font-size: 23px; line-height: 32px; }
+.markdown-editor .milkdown .ProseMirror h3 { font-size: 19px; line-height: 28px; }
+.markdown-editor .milkdown .ProseMirror a { color: var(--ui-ink-strong, #090a0d); text-decoration: underline; text-underline-offset: 3px; }
+.markdown-editor .milkdown .ProseMirror img { max-width: 100%; height: auto; border-radius: 8px; vertical-align: middle; }
+@media (max-width: 700px) { .markdown-editor .milkdown .ProseMirror { padding: 16px 14px 60px 40px; } }

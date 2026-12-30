@@ -1,0 +1,67 @@
+{
+  "appId": "com.github.melonlee.neohub",
+  "productName": "NeoHub",
+  "copyright": "© FantasyAI Lab",
+  "directories": {
+    "output": "output/desktop",
+    "buildResources": "desktop/build"
+  },
+  "electronVersion": "41.10.6",
+  "asar": false,
+  "npmRebuild": false,
+  "afterPack": "desktop/after-pack.cjs",
+  "files": [
+    "**/*",
+    "!**/*.map"
+  ],
+  "extraResources": [
+    {
+      "from": "output/desktop-stage/runtime",
+      "to": "runtime"
+    }
+  ],
+  "mac": {
+    "target": [
+      "dmg"
+    ],
+    "category": "public.app-category.productivity",
+    "icon": "desktop/build/icon.icns",
+    "identity": null,
+    "hardenedRuntime": false,
+    "gatekeeperAssess": false,
+    "artifactName": "NeoHub-${version}-${arch}.${ext}",
+    "extendInfo": {
+      "NSMicrophoneUsageDescription": "NeoHub uses the microphone for Build voice conversations.",
+      "LSApplicationCategoryType": "public.app-category.productivity",
+      "CFBundleDisplayName": "NeoHub",
+      "LSHasLocalizedDisplayName": true
+    },
+    "entitlements": "desktop/build/entitlements.mac.plist",
+    "entitlementsInherit": "desktop/build/entitlements.mac.plist",
+    "notarize": false
+  },
+  "dmg": {
+    "title": "NeoHub",
+    "icon": "desktop/build/icon.icns",
+    "background": "desktop/build/dmg-background.png",
+    "window": {
+      "width": 540,
+      "height": 380
+    },
+    "iconSize": 96,
+    "contents": [
+      {
+        "x": 130,
+        "y": 220
+      },
+      {
+        "x": 410,
+        "y": 220,
+        "type": "link",
+        "path": "/Applications"
+      }
+    ],
+    "artifactName": "NeoHub-${version}-${arch}.${ext}"
+  },
+  "electronDist": "node_modules/electron/dist"
+}

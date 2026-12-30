@@ -1,0 +1,123 @@
+/* Interaction surfaces kept separate from the page geometry styles. */
+.sidebar__conversation {
+  position: relative;
+  padding: 0;
+  display: flex;
+  align-items: stretch;
+  gap: 0;
+}
+
+/* The legacy page stylesheet treats each row as a single button. Rows now
+   contain separate controls, so keep the wrapper flush while preserving the
+   established active-row margins and height. */
+.sidebar .sidebar__conversation { padding: 0; align-items: stretch; gap: 0; cursor: default; }
+.sidebar .sidebar__conversation.is-active { padding-left: 0; }
+.sidebar .sidebar__conversation--disabled { padding: 0 30px; align-items: center; gap: 11px; cursor: default; }
+
+.sidebar__conversation-main {
+  min-width: 0;
+  flex: 1;
+  padding: 0 8px 0 30px;
+  border: 0;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+
+.sidebar__conversation-main > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sidebar__conversation.is-active .sidebar__conversation-main {
+  padding-left: 14px;
+}
+
+.sidebar__row-actions {
+  margin-left: auto;
+  padding: 0 17px 0 5px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.sidebar .sidebar__row-actions { gap: 4px; }
+
+.sidebar__row-action {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: currentColor;
+  background: transparent;
+  cursor: pointer;
+}
+
+.sidebar__row-action:hover {
+  color: #111;
+  background: rgba(255, 255, 255, .85);
+}
+
+.sidebar__conversation-rename {
+  width: 100%;
+  min-width: 0;
+  padding: 0 16px 0 18px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sidebar__conversation-rename input {
+  min-width: 0;
+  flex: 1;
+  height: 34px;
+  padding: 0 9px;
+  border: 1px solid var(--ui-field-line);
+  border-radius: var(--ui-radius-sm);
+  outline: 0;
+  background: #fff;
+  color: #171717;
+  font-size: 13px;
+}
+
+.sidebar__conversation-rename input:focus {
+  border-color: var(--ui-accent);
+  box-shadow: 0 0 0 3px var(--ui-accent-soft);
+}
+
+.sidebar__conversation-rename button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  color: var(--ui-accent);
+  background: transparent;
+  cursor: pointer;
+  font-size: 16px;
+}
+
+.sidebar__conversation-rename button:hover { background: var(--ui-soft-hover); }
+
+@keyframes state-ui-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes state-ui-dialog-in { from { opacity: 0; } to { opacity: 1; } }
+
+@media (max-width: 900px) {
+  .sidebar .sidebar__conversation--disabled { padding: 0 22px; }
+  .sidebar__conversation-main { padding-left: 22px; }
+  .sidebar__conversation.is-active .sidebar__conversation-main { padding-left: 14px; }
+  .sidebar__row-actions { padding-right: 12px; }
+  .sidebar__row-action { width: 44px; height: 44px; }
+}

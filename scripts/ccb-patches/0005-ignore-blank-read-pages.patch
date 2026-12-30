@@ -1,0 +1,55 @@
+diff --git a/packages/builtin-tools/src/tools/FileReadTool/FileReadTool.ts b/packages/builtin-tools/src/tools/FileReadTool/FileReadTool.ts
+index ef101d4..b5ce7a6 100644
+--- a/packages/builtin-tools/src/tools/FileReadTool/FileReadTool.ts
++++ b/packages/builtin-tools/src/tools/FileReadTool/FileReadTool.ts
+@@ -414,13 +414,16 @@ export const FileReadTool = buildTool({
+   },
+   renderToolUseErrorMessage,
+   async validateInput({ file_path, pages }, toolUseContext: ToolUseContext) {
+-    // Validate pages parameter (pure string parsing, no I/O)
+-    if (pages !== undefined) {
+-      const parsed = parsePDFPageRange(pages)
++    // Validate pages parameter (pure string parsing, no I/O).
++    // A blank value is "no PDF range": some models emit every optional field
++    // as an empty string instead of omitting it.
++    const pageRange = typeof pages === 'string' ? pages.trim() : ''
++    if (pageRange) {
++      const parsed = parsePDFPageRange(pageRange)
+       if (!parsed) {
+         return {
+           result: false,
+-          message: `Invalid pages parameter: "${pages}". Use formats like "1-5", "3", or "10-20". Pages are 1-indexed.`,
++          message: `Invalid pages parameter: "${pageRange}". Use formats like "1-5", "3", or "10-20". Pages are 1-indexed.`,
+           errorCode: 7,
+         }
+       }
+@@ -431,7 +434,7 @@ export const FileReadTool = buildTool({
+       if (rangeSize > PDF_MAX_PAGES_PER_READ) {
+         return {
+           result: false,
+-          message: `Page range "${pages}" exceeds maximum of ${PDF_MAX_PAGES_PER_READ} pages per request. Please use a smaller range.`,
++          message: `Page range "${pageRange}" exceeds maximum of ${PDF_MAX_PAGES_PER_READ} pages per request. Please use a smaller range.`,
+           errorCode: 8,
+         }
+       }
+@@ -901,8 +904,9 @@ async function callInner(
+ 
+   // --- PDF ---
+   if (isPDFExtension(ext)) {
+-    if (pages) {
+-      const parsedRange = parsePDFPageRange(pages)
++    const pageRange = typeof pages === 'string' ? pages.trim() : ''
++    if (pageRange) {
++      const parsedRange = parsePDFPageRange(pageRange)
+       const extractResult = await extractPDFPages(
+         resolvedFilePath,
+         parsedRange ?? undefined,
+@@ -920,7 +924,7 @@ async function callInner(
+         operation: 'read',
+         tool: 'FileReadTool',
+         filePath: fullFilePath,
+-        content: `PDF pages ${pages}`,
++        content: `PDF pages ${pageRange}`,
+       })
+       const entries = await readdir(extractResult.data.file.outputDir)
+       const imageFiles = entries.filter(f => f.endsWith('.jpg')).sort()

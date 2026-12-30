@@ -1,0 +1,44 @@
+diff --git a/src/utils/conversationRecovery.ts b/src/utils/conversationRecovery.ts
+--- a/src/utils/conversationRecovery.ts
++++ b/src/utils/conversationRecovery.ts
+@@ -19,6 +19,7 @@
+ } from '../types/message.js'
+ import { PERMISSION_MODES } from '../types/permissions.js'
+ import {
++  resetSentSkillNames,
+   suppressNextSkillDiscovery,
+   suppressNextSkillListing,
+ } from './attachments.js'
+@@ -420,6 +421,14 @@
+     }
+   }
+ 
++  // The embedded host can change enabled skills between runs. Its current
++  // catalog must be announced again even when resuming a prior conversation.
++  // reset also clears any suppression latched by an older typed attachment.
++  if (process.env.FANTASYAI_SKILL_CATALOG !== undefined) {
++    resetSentSkillNames()
++    return
++  }
++
+   // Unconditionally suppress skill_listing and skill_discovery on resume.
+   // Attachments are not persisted to transcript for non-ant users
+   // (isLoggableMessage filters them out), so the per-type checks above may
+@@ -584,6 +593,17 @@
+       checkResumeConsistency(messages)
+     }
+ 
++    // Host skill listings are derived metadata, not conversation history.
++    // Drop only typed listings so the refreshed catalog replaces them; preserve
++    // all actual user, assistant, tool, and invoked-skill messages verbatim.
++    if (process.env.FANTASYAI_SKILL_CATALOG !== undefined) {
++      messages = messages!.filter(message =>
++        message.type !== 'attachment' ||
++        (message.attachment?.type !== 'skill_listing' &&
++          message.attachment?.type !== 'skill_discovery'),
++      )
++    }
++
+     // Restore skill state from invoked_skills attachments before deserialization.
+     // This ensures skills survive multiple compaction cycles after resume.
+     restoreSkillStateFromMessages(messages!)

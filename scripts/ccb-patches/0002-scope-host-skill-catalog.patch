@@ -1,0 +1,51 @@
+diff --git a/src/commands.ts b/src/commands.ts
+--- a/src/commands.ts
++++ b/src/commands.ts
+@@ -559,6 +559,30 @@
+   ]
+ })
+ 
++// Embedded hosts can provide the exact materialized skill catalog. Keep the
++// discovery prompt and invocation lookup aligned with the host permission layer;
++// compiled-in helpers must not advertise capabilities the host cannot execute.
++const hostSkillCatalog: Map<string, string> | null = (() => {
++  const raw = process.env.FANTASYAI_SKILL_CATALOG
++  if (raw === undefined) return null
++  try {
++    const entries = JSON.parse(raw)
++    if (!Array.isArray(entries) || entries.some(entry =>
++      !entry || typeof entry.name !== 'string' || typeof entry.path !== 'string',
++    )) return new Map()
++    return new Map(entries.map(entry => [entry.name, entry.path]))
++  } catch {
++    return new Map()
++  }
++})()
++
++function isInHostSkillCatalog(command: Command): boolean {
++  if (hostSkillCatalog === null || command.type !== 'prompt') return true
++  return command.loadedFrom === 'skills' &&
++    typeof command.skillRoot === 'string' &&
++    hostSkillCatalog.get(command.name) === command.skillRoot
++}
++
+ /**
+  * Returns commands available to the current user. The expensive loading is
+  * memoized, but availability and isEnabled checks run fresh every call so
+@@ -572,7 +596,7 @@
+ 
+   // Build base commands without dynamic skills
+   const baseCommands = allCommands.filter(
+-    _ => meetsAvailabilityRequirement(_) && isCommandEnabled(_),
++    _ => isInHostSkillCatalog(_) && meetsAvailabilityRequirement(_) && isCommandEnabled(_),
+   )
+ 
+   if (dynamicSkills.length === 0) {
+@@ -584,6 +608,7 @@
+   const uniqueDynamicSkills = dynamicSkills.filter(
+     s =>
+       !baseCommandNames.has(s.name) &&
++      isInHostSkillCatalog(s) &&
+       meetsAvailabilityRequirement(s) &&
+       isCommandEnabled(s),
+   )

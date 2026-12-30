@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "skills": [
+    {
+      "id": "builtin-frontend-slides",
+      "name": "frontend-slides",
+      "source": "Happycapy",
+      "sourceUrl": "https://github.com/happycapy-ai/Happycapy-skills/tree/main/skills/frontend-slides",
+      "sourceCommit": "9ff72feaf2f200f81fa4557d021414f73d12ab28",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "LICENSE",
+          "bytes": 1067,
+          "sha256": "62928eb197fe4662d1efc3af0735b3ba5df3c0308badd9a2baf2b619009f5366"
+        },
+        {
+          "path": "README.md",
+          "bytes": 4689,
+          "sha256": "40a2945d6ed3b90f0ea0ef68db9e7f6b63a23688dc2fc5a5d1fc56ef91130693"
+        },
+        {
+          "path": "SKILL.md",
+          "bytes": 32110,
+          "sha256": "e7a8227a0ef235e9168d5677760fb54f9291699346b3ae163e78dd5c25482c33"
+        },
+        {
+          "path": "STYLE_PRESETS.md",
+          "bytes": 12934,
+          "sha256": "a8bfe8ff2c0ee9c716e245e0ffd156979a032203f1548e3d45eb86db4c3f0c3e"
+        }
+      ]
+    },
+    {
+      "id": "builtin-data-storytelling",
+      "name": "data-storytelling",
+      "source": "Happycapy",
+      "sourceUrl": "https://github.com/happycapy-ai/Happycapy-skills/tree/main/skills/data-storytelling",
+      "sourceCommit": "9ff72feaf2f200f81fa4557d021414f73d12ab28",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "LICENSE",
+          "bytes": 1056,
+          "sha256": "1126322e2cc8d165adc4c792eeb195717de2bcc7b39be1ce77959d78e87ef685"
+        },
+        {
+          "path": "README.md",
+          "bytes": 2358,
+          "sha256": "27025fa264c202de1d13d47cc70479e56a4dece8eabd15706bede31ab214bc37"
+        },
+        {
+          "path": "SKILL.md",
+          "bytes": 12474,
+          "sha256": "5ab8643ba05c4ab5b805ef2c438fd8a825df280722a7032fae60c79f633d91fb"
+        }
+      ]
+    },
+    {
+      "id": "builtin-copywriting",
+      "name": "copywriting",
+      "source": "coreyhaines31",
+      "sourceUrl": "https://github.com/coreyhaines31/marketingskills/tree/main/skills/copywriting",
+      "sourceCommit": "365b412152b9542499ca1439426f7fc3cc92bb65",
+      "license": "MIT",
+      "files": [
+        {
+          "path": "LICENSE",
+          "bytes": 1069,
+          "sha256": "b70d71e24e40fce5da8f4b6f9cd862096a048e433db7f3c8cac5e348e6d34591"
+        },
+        {
+          "path": "SKILL.md",
+          "bytes": 15520,
+          "sha256": "13c580c2432a4499e9dfdcf5d553df7aa6589e90cf5bd869fb4fbde5caf9f567"
+        },
+        {
+          "path": "evals/evals.json",
+          "bytes": 12995,
+          "sha256": "ccec86052a0edd8646d0e50e63c08e0e971f443d8f6e9178843a1629f79efdb0"
+        },
+        {
+          "path": "references/ai-tells.md",
+          "bytes": 20804,
+          "sha256": "b98c3a19b3a75c714d69e80a0076e4c07244b0e833c2ce81ff2631224fb7f7b2"
+        },
+        {
+          "path": "references/copy-frameworks.md",
+          "bytes": 14352,
+          "sha256": "352122944bf9e891ceb0e003adce41591d111e9d97057700626249919dfe430d"
+        },
+        {
+          "path": "references/natural-transitions.md",
+          "bytes": 5561,
+          "sha256": "9bd61b0de5be2c4de4ce130c68236b4f290b12737823827a458bb2b4c8584683"
+        }
+      ]
+    }
+  ]
+}

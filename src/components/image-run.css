@@ -1,0 +1,25 @@
+/* A drawing run in the chat (ImageRun.jsx). */
+.image-run { display: flex; flex-direction: column; gap: 10px; max-width: 640px; }
+.image-run__note { margin: 0; color: var(--ui-muted); font-size: 13px; }
+.image-run__status { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ui-ink); }
+.image-run__status > span { width: 8px; height: 8px; border-radius: 50%; background: var(--ui-accent); animation: image-run-pulse 1.2s ease-in-out infinite; }
+.image-run__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.image-run__grid.is-single { grid-template-columns: minmax(0, 360px); }
+.image-run__grid.is-wide.is-single { grid-template-columns: minmax(0, 520px); }
+.image-run__slot { position: relative; max-width: 100%; margin: 0; overflow: hidden; border-radius: var(--ui-radius-md); background: var(--ui-soft-hover); box-shadow: 0 0 0 1px var(--ui-line); }
+.image-run__slot.is-pending { background: linear-gradient(110deg, var(--ui-soft-hover) 30%, var(--ui-selected) 50%, var(--ui-soft-hover) 70%); background-size: 220% 100%; animation: image-run-shimmer 1.4s linear infinite; }
+.image-run__open { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.image-run__open img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.image-run__actions { position: absolute; right: 6px; bottom: 6px; left: 6px; display: flex; gap: 4px; opacity: 0; transition: opacity .15s; }
+.image-run__slot:hover .image-run__actions, .image-run__slot:focus-within .image-run__actions { opacity: 1; }
+.image-run__actions button, .image-run__actions a { flex: 1; padding: 5px 0; border: 0; border-radius: 7px; background: rgb(255 255 255 / 92%); color: #252a33; font-size: 12px; font-weight: 500; text-align: center; text-decoration: none; cursor: pointer; }
+.image-run__actions button { background: var(--ui-accent); color: #fff; }
+.image-run__actions :is(button, a):focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.image-run__meta { margin: 0; color: var(--ui-muted); font-size: 12px; }
+.image-run__failure { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px 12px; border-radius: var(--ui-radius-md); background: var(--ui-warning-soft); }
+.image-run__failure p { flex: 1 1 240px; margin: 0; color: var(--ui-ink); }
+.image-run__failure button { padding: 6px 12px; border: 1px solid var(--ui-field-line); border-radius: 8px; background: var(--ui-surface); color: var(--ui-ink); cursor: pointer; }
+@media (hover: none) { .image-run__actions { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .image-run__slot.is-pending, .image-run__status > span { animation: none; } }
+@keyframes image-run-shimmer { to { background-position: -120% 0; } }
+@keyframes image-run-pulse { 50% { opacity: .35; } }

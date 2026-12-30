@@ -1,0 +1,51 @@
+/* Shared live-response states. Layout and action controls live with the chat. */
+.message-streaming {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 0 44px;
+  padding: 0;
+  border: 0;
+  color: var(--ui-muted, #737c89);
+  background: transparent;
+  font: 12px/1.6 ui-sans-serif, system-ui, sans-serif;
+}
+.message-streaming > span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: stream-pulse 1s ease-in-out infinite alternate;
+}
+.message-error {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 0 44px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, var(--ui-danger-strong, hsl(0 84.2% 60.2%)) 24%, var(--ui-line, #ebedef));
+  border-radius: 10px;
+  color: var(--ui-danger-strong, hsl(0 84.2% 60.2%));
+  background: var(--ui-danger-soft, hsl(0 73% 58% / 0.1));
+  font: 13px/1.6 ui-sans-serif, system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.message-error > span { flex: 1; min-width: 120px; }
+.message-error__retry {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--ui-line, #ebedef);
+  border-radius: 9px;
+  color: inherit;
+  background: var(--ui-soft, #f9fafb);
+  cursor: pointer;
+  font-size: 12px;
+}
+.message-error__retry:hover { border-color: color-mix(in srgb, var(--ui-accent, hsl(210 100% 43%)) 25%, var(--ui-line, #ebedef)); color: var(--ui-accent, hsl(210 100% 43%)); }
+.message-error__retry:disabled { opacity: .5; cursor: default; }
+.message-composer .message-composer__send--stop { background: #292c34; color: #fff; }
+.message-composer__send--stop::before { width: 12px; height: 12px; border-radius: 3px; background: currentColor; content: ''; }
+.message-composer__send--stop svg { display: none; }
+@keyframes stream-pulse { from { opacity: .35; } to { opacity: 1; } }
+@media (max-width: 480px) { .message-streaming, .message-error { margin-left: 0; } }
