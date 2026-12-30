@@ -47,6 +47,9 @@ export async function createAttachmentService({ dataDir, parser = parseInWorker 
   }
   async function stored(userId, id) {
     const directory = pathFor(userId, id)
+    // The parser can replace metadata.json and clear pending while this reader
+    // still holds the old file. That snapshot is not evidence of a restart.
+    const wasPending = pending.has(id)
     let metadata
     try {
       await secureDirectory(root, directory, false)
@@ -54,7 +57,7 @@ export async function createAttachmentService({ dataDir, parser = parseInWorker 
       try { metadata = JSON.parse(await handle.readFile('utf8')) } finally { await handle.close() }
     } catch { throw httpError(404, 'ATTACHMENT_NOT_FOUND', '附件不存在。') }
     if (metadata.userId !== userId || metadata.id !== id) throw httpError(404, 'ATTACHMENT_NOT_FOUND', '附件不存在。')
-    if (metadata.status === 'parsing' && !pending.has(id)) {
+    if (metadata.status === 'parsing' && !wasPending && !pending.has(id)) {
       metadata = { ...metadata, status: 'failed', error: '附件解析被服务重启中断，请重新上传。', errorCode: 'ATTACHMENT_PARSE_INTERRUPTED' }
       await save(directory, metadata)
     }

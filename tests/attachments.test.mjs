@@ -193,3 +193,21 @@ test('attachment originals and extracted text pass through the real sandbox help
   assert.equal(await readFile(join(paths.inputDir, 'summary.txt'), 'utf8'), 'The total is 42.')
   assert.equal(await readFile(join(paths.inputDir, resolved.uploads[0].extractedName), 'utf8'), 'The total is 42.')
 })
+
+test('polling during parser completion never overwrites a ready attachment as interrupted', async t => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'attachment-poll-'))
+  t.after(() => rm(dataDir, { recursive: true, force: true }))
+  const { promise, resolve } = Promise.withResolvers()
+  const service = await createAttachmentService({ dataDir, parser: () => promise })
+  const [file] = await service.upload('alice', { files: [upload('draft.txt', 'hello')] })
+  const poll = async () => {
+    for (let i = 0; i < 100 && (await service.get('alice', file.id)).status === 'parsing'; i++) await new Promise(resolve => setImmediate(resolve))
+    assert.equal((await service.get('alice', file.id)).status, 'ready')
+  }
+  const readers = Array.from({ length: 8 }, poll)
+  resolve({ text: 'hello' })
+  await Promise.all(readers)
+  await service.flush()
+  const reopened = await createAttachmentService({ dataDir })
+  assert.equal((await reopened.get('alice', file.id)).status, 'ready')
+})
