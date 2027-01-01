@@ -13,6 +13,7 @@ export function needsTarget(text) {
 const version = row => JSON.parse(row.meta_json).version || row.updated_at
 const publicTurn = row => row && !row.deleted_at && !row.private_to &&
   (row.kind === 'user' || (row.kind === 'agent' && row.agent_status === 'done'))
+const speaker = (row, group) => row.author_name || JSON.parse(row.mentions_json || '[]').find(v=>v.startsWith('assistant:'))?.slice(10) || group.agent_name
 const maxMemory = 32
 const categories = ['decision','constraint','preference','profile','progress','question','knowledge']
 
@@ -82,7 +83,7 @@ export function createGroupContext({ db, statements, nowIso, short }) {
 
   function choices(group) {
     return statements.recent.all(group.id, group.last_seq + 1).slice(0, 4).map(row => ({
-      id: row.id, kind: row.kind, author: { name: row.author_name || group.agent_name }, body: short(row.body, 120),
+      id: row.id, kind: row.kind, author: { name: speaker(row,group) }, body: short(row.body, 120),
     }))
   }
 
@@ -107,7 +108,7 @@ export function createGroupContext({ db, statements, nowIso, short }) {
       if (!turns.some(t => t.id === id)) turns.splice(1,0,item)
     }
     const history = turns.reverse().map(row => ({
-      id: row.id, role: row.kind, name: row.author_name || group.agent_name,
+      id: row.id, role: row.kind, name: speaker(row,group),
       text: short(row.body.replace(/\s+/g, ' '), replyTo ? 600 : 240),
     }))
     const matches = retrieve(group.id, replyTo && history.length ? question + ' ' + history.at(-1).text : question)
@@ -147,7 +148,7 @@ export function createGroupContext({ db, statements, nowIso, short }) {
       turns: turns.map(key => {
         const item = statements.message.get(key, group.id)
         return publicTurn(item)
-          ? { id: key, name: item.author_name || group.agent_name, body: short(item.body.replace(/\s+/g, ' '), mode === 'thread' ? 600 : 240) }
+          ? { id: key, name: speaker(item,group), body: short(item.body.replace(/\s+/g, ' '), mode === 'thread' ? 600 : 240) }
           : { unavailable: true }
       }),
       sources: sources.map(source => {

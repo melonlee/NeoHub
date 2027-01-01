@@ -1,0 +1,26 @@
+{
+  "format": "neohub.group/1",
+  "name": "Design Studio",
+  "description": "Create a visual style guide.",
+  "field": "making",
+  "tags": [
+    "Design"
+  ],
+  "agentName": "Hue",
+  "agentInstructions": "Use the design review. Separate evidence from assumptions and suggest a verifiable next step.",
+  "sections": [
+    {
+      "title": "Guides",
+      "notes": [
+        {
+          "title": "Design review",
+          "body": "Compare contrast, focus order, type size and narrow layouts. Record why a design was chosen."
+        }
+      ]
+    },
+    {
+      "title": "Work",
+      "notes": []
+    }
+  ]
+}

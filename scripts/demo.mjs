@@ -1,7 +1,8 @@
 import { startDemo } from '../examples/starlight/demo.js'
 
-const demo = await startDemo()
-console.log(`NeoHub · 星光画廊 / Starlight Gallery
+const key = process.argv[2] || 'starlight'
+const demo = await startDemo(key)
+console.log(`NeoHub · ${key}
 ${demo.url}/login
 Email     ${demo.email}
 Password  ${demo.password}

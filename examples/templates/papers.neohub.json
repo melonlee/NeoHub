@@ -1,0 +1,26 @@
+{
+  "format": "neohub.group/1",
+  "name": "AI 论文研读",
+  "description": "一起复核论文结论。",
+  "field": "ai",
+  "tags": [
+    "研究规范"
+  ],
+  "agentName": "Iris",
+  "agentInstructions": "遵循研究规范，区分证据与假设，给出一项可验证的后续行动。",
+  "sections": [
+    {
+      "title": "指南",
+      "notes": [
+        {
+          "title": "研究规范",
+          "body": "讨论结果须注明数据集、对照组与局限性。示例仅有合成数据，不能推断真实效果。"
+        }
+      ]
+    },
+    {
+      "title": "成果",
+      "notes": []
+    }
+  ]
+}

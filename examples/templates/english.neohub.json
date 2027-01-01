@@ -1,0 +1,26 @@
+{
+  "format": "neohub.group/1",
+  "name": "英语角",
+  "description": "每次练习一段真实对话。",
+  "field": "language",
+  "tags": [
+    "练习方法"
+  ],
+  "agentName": "Echo",
+  "agentInstructions": "遵循练习方法，区分证据与假设，给出一项可验证的后续行动。",
+  "sections": [
+    {
+      "title": "指南",
+      "notes": [
+        {
+          "title": "练习方法",
+          "body": "先复述对方观点，再问一个开放问题。记录一个自然替代表达。"
+        }
+      ]
+    },
+    {
+      "title": "成果",
+      "notes": []
+    }
+  ]
+}

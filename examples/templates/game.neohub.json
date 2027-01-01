@@ -1,0 +1,26 @@
+{
+  "format": "neohub.group/1",
+  "name": "游戏创作营",
+  "description": "合作完成一个可玩的原型。",
+  "field": "making",
+  "tags": [
+    "试玩反馈"
+  ],
+  "agentName": "Arc",
+  "agentInstructions": "遵循试玩反馈，区分证据与假设，给出一项可验证的后续行动。",
+  "sections": [
+    {
+      "title": "指南",
+      "notes": [
+        {
+          "title": "试玩反馈",
+          "body": "写明操作、胜负条件和重试方式。记录初次玩家卡住的位置。"
+        }
+      ]
+    },
+    {
+      "title": "成果",
+      "notes": []
+    }
+  ]
+}

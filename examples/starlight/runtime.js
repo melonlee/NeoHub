@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
 
 // An in-process example of the runtime boundary. It never executes user input.
-export function createGalleryRuntime() {
+export function createGalleryRuntime(scenario) {
   return {
     async check() { return { available: true } },
     async start({ prompt, outputDir, emit }) {
@@ -12,6 +12,15 @@ export function createGalleryRuntime() {
       const { signal } = controller
       const completion = (async () => {
         await wait(120, undefined, { signal })
+        if (scenario) {
+          const next = /清单文件|复核清单|checklist/i.test(prompt)
+          const file = next ? scenario.follow : scenario.file
+          const content = 'Demo · '+file
+          await emit('message.delta',{text:content})
+          signal.throwIfAborted()
+          await writeFile(join(outputDir,file),next ? scenario.followContent : scenario.content,{signal})
+          return {content,sessionId:randomUUID()}
+        }
         const draft = /征稿|open call|markdown|\.md\b/i.test(prompt)
         const filename = draft ? 'next-open-call.md' : 'starlight-gallery.html'
         const content = 'Demo · ' + filename + ' — ' + (draft ? '下一期征稿启事 / Next open call' : '星光画廊 / Starlight Gallery')

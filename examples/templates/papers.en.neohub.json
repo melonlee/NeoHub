@@ -1,0 +1,26 @@
+{
+  "format": "neohub.group/1",
+  "name": "AI Paper Club",
+  "description": "Check a paper’s claims together.",
+  "field": "ai",
+  "tags": [
+    "Research"
+  ],
+  "agentName": "Iris",
+  "agentInstructions": "Use the evidence rules. Separate evidence from assumptions and suggest a verifiable next step.",
+  "sections": [
+    {
+      "title": "Guides",
+      "notes": [
+        {
+          "title": "Evidence rules",
+          "body": "Name the dataset, baseline and limitations. This example uses synthetic data only. Do not claim real-world effects."
+        }
+      ]
+    },
+    {
+      "title": "Work",
+      "notes": []
+    }
+  ]
+}

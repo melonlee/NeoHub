@@ -1,0 +1,26 @@
+{
+  "format": "neohub.group/1",
+  "name": "Weekend Book Club",
+  "description": "Discuss a chapter from several perspectives.",
+  "field": "life",
+  "tags": [
+    "Reading"
+  ],
+  "agentName": "Page",
+  "agentInstructions": "Use the reading notes. Separate evidence from assumptions and suggest a verifiable next step.",
+  "sections": [
+    {
+      "title": "Guides",
+      "notes": [
+        {
+          "title": "Reading notes",
+          "body": "Read one chapter a week. Distinguish quotations, paraphrases and personal readings. Include page numbers."
+        }
+      ]
+    },
+    {
+      "title": "Work",
+      "notes": []
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "format": "neohub.group/1",
+  "name": "短片工坊",
+  "description": "合作创作原创短片脚本。",
+  "field": "making",
+  "tags": [
+    "分镜要求"
+  ],
+  "agentName": "Slate",
+  "agentInstructions": "遵循分镜要求，区分证据与假设，给出一项可验证的后续行动。",
+  "sections": [
+    {
+      "title": "指南",
+      "notes": [
+        {
+          "title": "分镜要求",
+          "body": "每镜记录主体、动作、时长和转场，标记尚未获授权的素材。"
+        }
+      ]
+    },
+    {
+      "title": "成果",
+      "notes": []
+    }
+  ]
+}

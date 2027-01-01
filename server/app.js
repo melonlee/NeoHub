@@ -828,6 +828,22 @@ async function startApplication(config, database, { suppliedRuntime, suppliedPro
       validateLocalRequest(req, config.allowedOrigins || [], { publicDocument, allowedHosts: config.allowedHosts || [] })
       if (url.pathname.startsWith('/api/')) { await api(req, res, url); return }
       if (req.method !== 'GET' && req.method !== 'HEAD') throw httpError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed')
+      const exhibit = /^\/showcase\/([a-z0-9-]+)\/([a-f0-9-]{36})\/([a-f0-9-]{36})$/.exec(decodedPath)
+      if (exhibit && !desktop) {
+        const work = labGroups.showcase(...exhibit.slice(1))
+        if (!work) throw httpError(404,'NOT_FOUND','Not found')
+        const escape = value => value.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+        res.writeHead(200, {
+          'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store',
+          'Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+          'X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex',
+        })
+        res.end(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>${escape(work.name)} · NeoHub</title>
+          <style>body{max-width:720px;margin:8vh auto;padding:0 6vw;background:#fff8e9;color:#1c1b19;font:17px/1.7 system-ui;overflow-wrap:anywhere}pre{white-space:pre-wrap;font:inherit}small{color:#1546af}</style>
+          <small>NeoHub · v${work.version}</small><h1>${escape(work.name)}</h1><pre>${escape(work.body)}</pre>`)
+        return
+      }
       const dist = resolve(config.root, 'dist')
       let path = resolve(dist, `.${decodedPath}`)
       if (path !== dist && !path.startsWith(`${dist}${sep}`)) throw httpError(404, 'NOT_FOUND', 'Not found')

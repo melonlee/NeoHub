@@ -8,7 +8,7 @@
 
 [English](README.md) · **简体中文** · [36 秒无声演示](docs/media/zh/tour.mp4) · [技术架构](#技术架构) · [小组记忆](#ai-原生小组的上下文与记忆) · [复原与重播](#上下文复原与事件重播) · [快速开始](#快速开始) · [接入服务](#接入服务)
 
-`Web`　`macOS · Apple Silicon`　`管理后台`　`自托管`　`0.3.0`
+`Web`　`macOS · Apple Silicon`　`管理后台`　`自托管`　`0.4.0`
 
 </div>
 
@@ -22,6 +22,8 @@ NeoHub 把小组讨论、个人创作和资料库放在同一个工作台。组�
 - **回答有据可查** · 从回答回到讨论、资料和引用版本。
 - **个人创作，小组协作** · 带着选定的上下文制作文件，主动提交副本供小组审核。
 
+[三套本地案例与验收步骤](docs/group-guide.md) · [10 套双语模板](examples/templates) · [参与贡献](CONTRIBUTING.md)
+
 ## 快速开始
 
 ### Docker Core
@@ -33,7 +35,7 @@ docker compose up -d --build
 docker compose exec core npm run admin:init -- you@example.com
 ```
 
-使用 Compose 2.24+。替换邮箱，按提示设置密码，然后[登录](http://127.0.0.1:3001/login)。服务仅映射至本机，数据保存在 core-data 卷。用 `docker compose down` 停服，升级前备份卷。Core 含账号、小组、资料库和后台。配置模型后可问小组助教，配置图像服务后可绘画。个人 Chat 和 Build 文件任务依赖另装的 CCB，Core 不含该运行时。
+使用 Compose 2.24+。替换邮箱，按提示设置密码，然后[登录](http://127.0.0.1:3001/login)。服务仅映射至本机，数据保存在 core-data 卷。用 `docker compose down` 停服，升级前备份卷。Core 含账号、小组、资料库和后台。配置模型后可问小组助教，配置图像服务后可绘画。个人 Chat 和 Build 文件任务默认依赖另装的 CCB，Core 不含该运行时。
 
 用宿主机 Node 24 运行 `npm run configure`，按向导填写地址、模型 ID、协议和隐藏密钥。确认后向模型服务查询目录，保存到 .env.local 并限制为所选模型。用 `npm run doctor` 复查目录，然后执行 `docker compose up -d --force-recreate`。目录检查不验证生成或工具调用。容器内的 localhost 指向容器自身，请为宿主模型配置容器可达的服务地址。公开服务前请限制注册并配置 HTTPS。
 
@@ -141,11 +143,21 @@ cp -n .env.example .env.local
 
 > 截图和视频来自实际运行的 NeoHub。演示使用虚构账号、预设模型回复和准备好的插画，未接通真实语音。星光画廊不随安装生成。项目许可证与运行时分发范围见[授权与分发](#授权与分发)。
 
+### 从模板创建小组
+
+在申请创建小组时可搜索、预览、下载和导入模板。先检查助教说明和笔记，再选择公开范围。输入框开头输入 `@`，可将这一轮交给 Scout 查证资料、Pixel 评估设计、Patch 拆解实现或 Review 检查验收条件。每次只由一个助教回答，共用小组资料、模型和提问者额度，不能直接执行工具。
+
+![小组模板目录](docs/media/zh/catalog.webp)
+
 ### 共享项目和决策
 
 在小组打开「共享项目」，或在一条公开消息上点「关联项目」。添加任务、领取、提交验收，由组主或管理员通过或退回。成员可保存 Markdown、TXT、JSON 或 HTML 文本副本，关联任务、讨论和笔记版本。小组内按纯文本展示。管理员可审核、对照历史和将旧内容恢复为新版本。保存前检查隐私，所有组员可查看全部项目历史。项目上限为 12 个文件、每个文件 40 版、合计 1 MiB。遇到并发改动请先复制草稿，再刷新。
 
 在「小组记忆」中区分决定、限制、偏好、目标、进度、待确认和知识。可设置有效期或明确替代旧约定。失效的笔记仍是普通可检索资料。回复一条消息后，可从其他公开消息「加入参考」最多三条。颜色、星期冲突使用有限规则提示，可修改问题或仅本次例外。例外不会改写记忆。小组简报可查看当前任务和约定。
+
+![共享项目与任务](docs/media/zh/projects.webp)
+
+公开小组可在文件下展开「公开作品」，由作者授权、管理员审核并生成链接。访客仅可查看文件名、版本和正文，HTML 以纯文本展示。请先检查隐私。详见[公开和撤回步骤](docs/group-guide.md)。
 
 ## 技术架构
 
@@ -207,9 +219,11 @@ cp -n .env.example .env.local
 | 画图、改图 | `IMAGE_API_URL`、`IMAGE_API_KEY`、`IMAGE_MODEL`、`IMAGE_EDIT_MODEL` | 支持 Images 生成、编辑和 Base64 图片返回。编辑模型留空时使用生成模型 |
 | Build 语音 | `SEEDUPLEX_API_KEY` | Seeduplex 实时语音服务，浏览器或客户端需麦克风权限 |
 
+本机 Ollama 可设 `LLM_PROVIDER=ollama` 和已安装的 `LLM_MODEL`。默认地址为 `http://127.0.0.1:11434/v1`，此配置使用占位值，忽略 LLMKEY。其他兼容服务可选 `LLM_API_FORMAT=chat-completions` 或 `responses`。Web 也支持[管理员提供的可信运行时模块](docs/runtime-adapter.md)。旧版 FANTASY_ 服务端变量仍兼容，同一配置层优先使用 NEOHUB_。
+
 ### 安装 Claude Code Best（CCB）
 
-源码包只包含适配器、安装脚本和兼容补丁。体验预设演示用 `npm run demo`。小组助教可直接使用上面的语言模型服务，绘画使用图像服务。Chat 和 Build 的真实文件任务需要另装 CCB。
+源码包只包含适配器、安装脚本和兼容补丁。体验预设演示用 `npm run demo`。小组助教可直接使用上面的语言模型服务，绘画使用图像服务。Chat 和 Build 的真实文件任务默认需要另装 CCB。
 
 先阅读[上游教育研究用途说明](https://github.com/claude-code-best/claude-code/blob/77a7934e15d69da13879112ed7db695c9ee7a52a/README_EN.md#license)。适用时，在执行任务的机器上准备 Git、Bun 1.3.11+ 和系统沙箱。完成 `npm ci` 后，在项目根目录执行以下命令。
 

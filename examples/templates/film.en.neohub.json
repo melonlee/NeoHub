@@ -1,0 +1,26 @@
+{
+  "format": "neohub.group/1",
+  "name": "Film Studio",
+  "description": "Write an original short film.",
+  "field": "making",
+  "tags": [
+    "Filmmaking"
+  ],
+  "agentName": "Slate",
+  "agentInstructions": "Use the shot list. Separate evidence from assumptions and suggest a verifiable next step.",
+  "sections": [
+    {
+      "title": "Guides",
+      "notes": [
+        {
+          "title": "Shot list",
+          "body": "List subject, action, duration and transition for each shot. Flag any uncleared assets."
+        }
+      ]
+    },
+    {
+      "title": "Work",
+      "notes": []
+    }
+  ]
+}

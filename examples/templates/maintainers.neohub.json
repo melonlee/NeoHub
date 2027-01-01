@@ -1,0 +1,26 @@
+{
+  "format": "neohub.group/1",
+  "name": "开源维护组",
+  "description": "整理问题和版本说明。",
+  "field": "ai",
+  "tags": [
+    "发布前检查"
+  ],
+  "agentName": "Merge",
+  "agentInstructions": "遵循发布前检查，区分证据与假设，给出一项可验证的后续行动。",
+  "sections": [
+    {
+      "title": "指南",
+      "notes": [
+        {
+          "title": "发布前检查",
+          "body": "只收集脱敏复现步骤。汇总修复、兼容性、迁移与回滚步骤。"
+        }
+      ]
+    },
+    {
+      "title": "成果",
+      "notes": []
+    }
+  ]
+}

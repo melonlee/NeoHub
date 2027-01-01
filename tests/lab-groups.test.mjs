@@ -617,6 +617,8 @@ test('project review checks membership, source visibility, revisions and append-
   assert.deepEqual(file.versions.map(v=>v.body),['first','second','first'])
   assert.equal(file.approved,1)
   assert.equal(file.versions[2].restoredFrom,1)
+  assert.equal(file.versions[2].author.id,file.versions[0].author.id)
+  assert.notEqual(file.versions[2].restoredBy.id,file.versions[2].author.id)
   assert.ok(!(await api(alice,'/projects')).data.projects[0].files[0].versions)
 })
 
@@ -652,4 +654,44 @@ test('structured memory handles expiration, replacement, conflicting requests an
   assert.equal((await pin(next,{replaces:old.id,previousVersion:'missing'})).status,409)
   const result = await pin(next,{replaces:old.id,previousVersion:old.version})
   assert.deepEqual(result.data.items.map(x=>x.id),[next.id])
+})
+
+test('specialists are selected explicitly, retain their identity and use a single response',async t=>{
+  const {api,bob,settle,calls} = await workflow(t)
+  for (const name of ['Scout','Pixel','Review','Patch']) {
+    const response = await api(bob,'/messages',{body:'@'+name+' inspect this plan'})
+    const reply = await settle('quant-lab',bob,response.data.answer.id)
+    assert.equal(reply.agentName,name)
+    assert.ok(calls.at(-1).messages[0].content.includes('本轮职责'))
+  }
+  assert.equal(calls.length,4)
+  assert.equal((await api(bob,'/messages',{body:'I know @Scout'})).data.answer,undefined)
+})
+
+test('public text requires approval and author consent and is revocable and inert',async t=>{
+  const {api,alice,bob,base} = await workflow(t)
+  const path = '/projects/'+(await api(alice,'/projects',{action:'create',title:'internal-only'})).data.id
+  const name = 'demo.html'
+  const act = (cookie,revision,action,extra={})=>api(cookie,path,{name,action,revision,confirm:true,...extra})
+  const body = '<script>alert("test")</script>'
+  assert.equal((await act(bob,1,'write',{body})).status,200)
+  assert.equal((await act(alice,2,'consent')).status,403)
+  assert.equal((await act(alice,2,'approve')).status,200)
+  assert.equal((await act(alice,3,'publish')).status,403)
+  assert.equal((await act(bob,3,'consent')).status,200)
+  assert.equal((await act(bob,4,'publish')).status,403)
+  const result = (await act(alice,4,'publish')).data
+  const url=base+'/showcase/quant-lab/'+result.id+'/'+result.files[0].publication.key
+  const page = await fetch(url)
+  assert.equal(page.status,200)
+  const content = await page.text()
+  assert.match(content,/&lt;script&gt;/)
+  assert.doesNotMatch(content,/<script>|internal-only|周屿|林舟/)
+  await act(bob,5,'withdraw')
+  assert.equal((await fetch(url)).status,404)
+  await act(bob,6,'consent')
+  const second = (await act(alice,7,'publish')).data.files[0].publication
+  assert.notEqual(second.key,result.files[0].publication.key)
+  await act(bob,8,'write',{body:'draft'})
+  assert.equal((await fetch(base+'/showcase/quant-lab/'+result.id+'/'+second.key)).status,404)
 })

@@ -1,0 +1,26 @@
+{
+  "format": "neohub.group/1",
+  "name": "Weekend Builders",
+  "description": "Build a working tool each week.",
+  "field": "ai",
+  "tags": [
+    "Development"
+  ],
+  "agentName": "Forge",
+  "agentInstructions": "Use the acceptance criteria. Separate evidence from assumptions and suggest a verifiable next step.",
+  "sections": [
+    {
+      "title": "Guides",
+      "notes": [
+        {
+          "title": "Acceptance criteria",
+          "body": "Make a local counter with Add and Reset. Record each starting value, action and expected result."
+        }
+      ]
+    },
+    {
+      "title": "Work",
+      "notes": []
+    }
+  ]
+}

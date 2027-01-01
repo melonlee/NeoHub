@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- Added four specialist assistants, ten bilingual template pairs and local gallery, research and development walkthroughs.
+- Added public text showcases with author consent, review, revocation and a separate publication action. All project history stays private to members.
+- Added an Ollama profile, selectable model protocol and a trusted Web runtime module entry point. Independent native execution remains deferred.
+- 新增四个专业助教、十套双语模板、三套本地演示、可撤回的文本作品展示和自选运行时模块。本版本只发布源码。
+
 ## 0.3.0
 
 - Added reviewed decisions with expiry, explicit supersession, extra message references and one-time conflict exceptions.

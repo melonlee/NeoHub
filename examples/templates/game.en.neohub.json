@@ -1,0 +1,26 @@
+{
+  "format": "neohub.group/1",
+  "name": "Game Jam",
+  "description": "Ship a playable prototype.",
+  "field": "making",
+  "tags": [
+    "Game jam"
+  ],
+  "agentName": "Arc",
+  "agentInstructions": "Use the playtest. Separate evidence from assumptions and suggest a verifiable next step.",
+  "sections": [
+    {
+      "title": "Guides",
+      "notes": [
+        {
+          "title": "Playtest",
+          "body": "Document controls, win conditions and restart. Note where a first-time player gets stuck."
+        }
+      ]
+    },
+    {
+      "title": "Work",
+      "notes": []
+    }
+  ]
+}

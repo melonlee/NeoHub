@@ -94,7 +94,19 @@ export function createProjects({ db, statements, access, requireUser, nowIso }) 
       }
       requireValue(file,'未找到文件。',404)
       const versions = file.versions
-      if (action === 'approve') {
+      if (action === 'consent') {
+        requireValue(group.visibility === 'public' && versions.at(-1).author.id === user.id && input.confirm === true,
+          '仅当前版本作者可同意公开。',403)
+        file.consented = versions.length
+      } else if (action === 'publish') {
+        requireValue(group.visibility === 'public' && manager && input.confirm === true &&
+          file.approved === versions.length && file.consented === versions.length, '请先获得作者许可和小组审核。',403)
+        file.publication = { key:randomUUID(),version:versions.length }
+      } else if (action === 'withdraw') {
+        requireValue(manager || versions.at(-1).author.id === user.id,'需要作者或管理员权限。',403)
+        delete file.publication
+        delete file.consented
+      } else if (action === 'approve') {
         requireValue(manager && versions.length,'需要管理员审核。',403)
         file.approved = versions.length
         file.reviewer = author
@@ -109,7 +121,11 @@ export function createProjects({ db, statements, access, requireUser, nowIso }) 
         }
         const body = source ? source.body : input.body
         requireValue(typeof body === 'string' && body.trim() && body.length <= 20000,'请输入 1 至 20000 字。')
-        versions.push({ ...provenance,body,author,at:now })
+        // A new draft invalidates both the public URL and prior consent.
+        delete file.publication
+        delete file.consented
+        versions.push({ ...provenance,body,author:source ? source.author : author,
+          ...(source && {restoredBy:author}),at:now })
       }
     }
     const payload = JSON.stringify(project)
@@ -117,5 +133,23 @@ export function createProjects({ db, statements, access, requireUser, nowIso }) 
     requireValue(save.run(payload,now,id,groupId,row.revision).changes,'项目已更新，请刷新。',409)
     return { ...project,id,revision:row.revision+1 }
   })
-  return { recent, request }
+  function withdrawAll(groupId) {
+    for (const row of list.all(groupId)) {
+      const project = JSON.parse(row.payload)
+      if (!project.files.some(f=>f.publication || f.consented)) continue
+      for (const f of project.files) { delete f.publication; delete f.consented }
+      requireValue(save.run(JSON.stringify(project),nowIso(),row.id,groupId,row.revision).changes,'请刷新再试。',409)
+    }
+  }
+  function showcase(slug,id,key) {
+    const group = statements.bySlug.get(slug)
+    if (group?.status !== 'active' || group.visibility !== 'public') return null
+    const row = find.get(group.id,id)
+    const file = row && JSON.parse(row.payload).files.find(f=>f.publication?.key === key)
+    if (!file || file.publication.version !== file.versions.length) return null
+    const current = file.versions.at(-1)
+    if (!statements.member.get(group.id,current.author.id)) return null
+    return { name:file.name, body:current.body, version:file.versions.length }
+  }
+  return { request, showcase, withdrawAll }
 }

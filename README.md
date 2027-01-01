@@ -8,7 +8,7 @@
 
 **English** · [简体中文](README.zh-CN.md) · [36-second silent tour](docs/media/en/tour.mp4) · [Technical architecture](#technical-architecture) · [Group memory](#ai-native-group-context-and-memory) · [Recovery and replay](#context-recovery-and-event-replay) · [Quick start](#quick-start) · [Setup](#connect-your-services)
 
-`Web`　`macOS · Apple Silicon`　`Admin console`　`Self-hosted`　`0.3.0`
+`Web`　`macOS · Apple Silicon`　`Admin console`　`Self-hosted`　`0.4.0`
 
 </div>
 
@@ -22,6 +22,8 @@ NeoHub gives your group a chat and a shared shelf of references. Each member get
 - **Trace answers.** Follow a citation back to a discussion or a specific reference version.
 - **Own your drafts.** Take selected context into your workspace and submit a copy for review.
 
+[Three local walkthroughs](docs/group-guide.md) · [10 bilingual templates](examples/templates) · [Contribute a template](CONTRIBUTING.md)
+
 ## Quick start
 
 ### Docker Core
@@ -33,7 +35,7 @@ docker compose up -d --build
 docker compose exec core npm run admin:init -- you@example.com
 ```
 
-Use Compose 2.24+. Replace the email, set a password and [sign in](http://127.0.0.1:3001/login). Only loopback is published. Back up the core-data volume before upgrades. Stop with `docker compose down`. Core includes groups, the Library and administration. Configure a model for group answers and an image provider for drawing. Personal Chat and Build file tasks require CCB, excluded from Core.
+Use Compose 2.24+. Replace the email, set a password and [sign in](http://127.0.0.1:3001/login). Only loopback is published. Back up the core-data volume before upgrades. Stop with `docker compose down`. Core includes groups, the Library and administration. Configure a model for group answers and an image provider for drawing. Personal Chat and Build file tasks default to CCB, excluded from Core.
 
 With Node 24 on the host, run `npm run configure`. Confirm the provider before testing its catalog and saving the selected model and key in .env.local. Run `npm run doctor` to check the catalog, then `docker compose up -d --force-recreate`. This does not test generation or tools. Container localhost refers to the container itself. Use a reachable provider origin. Restrict registration and configure HTTPS before public access.
 
@@ -141,11 +143,21 @@ Review group applications, see who runs each group and check its assistant setti
 
 > Screenshots and video show the running app with fictional accounts, scripted model responses and prepared artwork. No live voice call was recorded. The sample gallery is not installed by default. See [distribution](#distribution) for license and runtime restrictions.
 
+### Start from a group template
+
+Search, preview, download and import templates when applying for a group. Review instructions and notes before choosing visibility. Type `@` at the start of a message for Scout (research), Pixel (design), Patch (implementation) or Review (acceptance). One assistant responds per turn using the shared model, references and the asker's allowance. These specialists have no tool access.
+
+![Group template catalog](docs/media/en/catalog.webp)
+
 ### Shared projects and decisions
 
 Open **Projects** or **Link project** on a public message. Create a task, claim it and request review. Group managers can accept or return it. Save Markdown, TXT, JSON or HTML as text, linking the copy to a task, discussion and note version. Managers can approve and restore older content as a new version. Remove private content first. All members can read the full project history. Each project allows 12 files, 40 versions per file and 1 MiB total. Copy your draft before reloading a stale revision.
 
 Group memory distinguishes decisions, constraints, preferences, goals, progress, open questions and background knowledge. Set an expiry or explicitly supersede a decision. Inactive notes remain searchable as ordinary references. Reply to one message and add up to three other public references. Simple weekday and color conflicts offer a one-time override without editing decisions. Find current tasks and decisions in the digest.
+
+![Group tasks and reviewed files](docs/media/en/projects.webp)
+
+For public groups, expand **Showcase** on a file. Author consent, manager approval and publication are separate steps. Visitors can see the filename, version and plain text, including HTML source. [Check the publication and withdrawal rules](docs/group-guide.md).
 
 ## Technical architecture
 
@@ -206,6 +218,8 @@ Set `LLM_BASE_URL` to the compatible API endpoint, `LLM_MODEL` to the model ID a
 | Chat, Build tasks and group assistant | `LLM_BASE_URL`, `LLMKEY`, `LLM_MODEL`, `NEOHUB_MODELS` | OpenAI-compatible model listing and tool calls. Replace the wildcard with allowed model IDs before granting access. |
 | Draw and edit | `IMAGE_API_URL`, `IMAGE_API_KEY`, `IMAGE_MODEL`, `IMAGE_EDIT_MODEL` | Images generation and edits with Base64 responses. The edit model defaults to the generation model. |
 | Build voice | `SEEDUPLEX_API_KEY` | Seeduplex and microphone permission |
+
+For local Ollama set `LLM_PROVIDER=ollama` and an installed `LLM_MODEL`. It defaults to `http://127.0.0.1:11434/v1` and ignores LLMKEY. Other compatible endpoints support `LLM_API_FORMAT=chat-completions` or `responses`. Web operators may [supply a trusted runtime module](docs/runtime-adapter.md). Legacy FANTASY_ server keys are accepted. NEOHUB_ takes priority within a configuration layer.
 
 ### Install Claude Code Best (CCB)
 

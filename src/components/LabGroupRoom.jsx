@@ -185,7 +185,7 @@ export default function LabGroupRoom({ onWork, slug, invite, language, zh, user,
 
   const group = data?.group
   const members = useMemo(() => data?.members || [], [data])
-  const names = useMemo(() => (group ? [group.agentName, ...members.map(member => member.name)].filter(Boolean).sort((a, b) => b.length - a.length) : []), [group, members])
+  const names = useMemo(() => (group ? [group.agentName,...(group.specialists || []).map(a=>a.name), ...members.map(member => member.name)].filter(Boolean).sort((a, b) => b.length - a.length) : []), [group, members])
   const canTalk = Boolean(user) && MEMBERS.includes(role) && group?.status === 'active'
   const manager = MEMBERS.includes(role) && MANAGERS.includes(role)
   const canEditShelf = manager && ['active', 'pending', 'rejected'].includes(group?.status)
@@ -221,9 +221,11 @@ export default function LabGroupRoom({ onWork, slug, invite, language, zh, user,
   const candidates = useMemo(() => {
     if (!mention || !group) return []
     const query = mention.query.toLowerCase()
-    return [{ key: 'agent', name: group.agentName, agent: true }, ...members.filter(member => member.id !== user?.id).map(member => ({ key: member.id, name: member.name, role: member.role }))]
+    return [{ key: 'agent', name: group.agentName, agent: true },
+      ...(!draft.slice(0,mention.start ?? draft.lastIndexOf('@')).trim() ? (group.specialists || []).map(a=>({key:'assistant:'+a.name,name:a.name,agent:true,job:zh?a.zh:a.en})) : []),
+      ...members.filter(member => member.id !== user?.id).map(member => ({ key: member.id, name: member.name, role: member.role }))]
       .filter(item => item.name.toLowerCase().includes(query)).slice(0, 8)
-  }, [mention, group, members, user])
+  }, [mention, group, members, user,draft,zh])
   const updateMention = (value, caret) => {
     const match = privateMode ? null : value.slice(0, caret).match(/@([^\s@]*)$/)
     setMention(match ? { query: match[1], index: 0 } : null)
@@ -355,11 +357,11 @@ export default function LabGroupRoom({ onWork, slug, invite, language, zh, user,
         {agent ? <AgentAvatar /> : <Avatar id={message.author?.id} name={message.author?.name} />}
         <div className="lab-message__main">
           <div className="lab-message__head">
-            <span className="lab-message__name">{agent ? group.agentName : message.author?.name}</span>
+            <span className="lab-message__name">{agent ? message.agentName || group.agentName : message.author?.name}</span>
             {agent && <span className="lab-ai">AI</span>}
             <time className="lab-message__time" dateTime={message.createdAt}>{timeOf(message.createdAt, zh)}</time>
           </div>
-          {quoted && <button type="button" className="lab-quote" onClick={() => setFlash(quoted.id)}><Icon name="reply" size={13} /><span>{zh ? '回复 ' : 'Reply to '}{quoted.kind === 'agent' ? group.agentName : quoted.author?.name}：{quoted.body.replace(/\s+/g, ' ')}</span></button>}
+          {quoted && <button type="button" className="lab-quote" onClick={() => setFlash(quoted.id)}><Icon name="reply" size={13} /><span>{zh ? '回复 ' : 'Reply to '}{quoted.kind === 'agent' ? quoted.agentName || group.agentName : quoted.author?.name}：{quoted.body.replace(/\s+/g, ' ')}</span></button>}
           {agent ? (
             <div className={`lab-answer${message.status === 'failed' ? ' is-failed' : ''}`}>
               {streaming && !text ? <div className="lab-thinking"><span className="lab-dots" aria-hidden="true"><i /><i /><i /></span>{zh ? '正在检索资料架…' : 'Searching the shelf…'}</div>
@@ -413,7 +415,7 @@ export default function LabGroupRoom({ onWork, slug, invite, language, zh, user,
             {candidates.map((item, index) => (
               <button key={item.key} type="button" role="option" aria-selected={index === mention.index} onMouseDown={event => event.preventDefault()} onClick={() => pick(item.name)}>
                 {item.agent ? <AgentAvatar small /> : <Avatar id={item.key} name={item.name} small />}
-                <span className="lab-mentions__text"><strong>{item.name}</strong><span>{item.agent ? (zh ? '基于资料架回答' : 'Answers from the shelf') : item.role === 'owner' ? (zh ? '创建者' : 'Owner') : item.role === 'admin' ? (zh ? '管理员' : 'Admin') : (zh ? '成员' : 'Member')}</span></span>
+                <span className="lab-mentions__text"><strong>{item.name}</strong><span>{item.agent ? item.job || (zh ? '基于资料架回答' : 'Answers from the shelf') : item.role === 'owner' ? (zh ? '创建者' : 'Owner') : item.role === 'admin' ? (zh ? '管理员' : 'Admin') : (zh ? '成员' : 'Member')}</span></span>
                 {item.agent && <span className="lab-ai">AI</span>}
               </button>
             ))}
@@ -425,7 +427,7 @@ export default function LabGroupRoom({ onWork, slug, invite, language, zh, user,
             <span className="lab-composer__quote">{zh ? '参考' : 'Reference'} · {r.body.slice(0,72)}</span>
             <button className="lab-x" onClick={()=>setRefs(refs.filter(x=>x!==r))}>×</button>
           </div>)}
-          {replyTo && <div className="lab-composer__note"><Icon name="reply" size={14} /><span className="lab-composer__quote">{zh ? '回复 ' : 'Reply to '}{replyTo.kind === 'agent' ? group.agentName : replyTo.author?.name}：{replyTo.body.replace(/\s+/g, ' ')}</span><button type="button" className="lab-x" onClick={() => setReplyTo(null)} aria-label={zh ? '取消回复' : 'Cancel reply'}><CloseIcon size={14} /></button></div>}
+          {replyTo && <div className="lab-composer__note"><Icon name="reply" size={14} /><span className="lab-composer__quote">{zh ? '回复 ' : 'Reply to '}{replyTo.kind === 'agent' ? replyTo.agentName || group.agentName : replyTo.author?.name}：{replyTo.body.replace(/\s+/g, ' ')}</span><button type="button" className="lab-x" onClick={() => setReplyTo(null)} aria-label={zh ? '取消回复' : 'Cancel reply'}><CloseIcon size={14} /></button></div>}
           <textarea ref={inputRef} rows={1} value={draft} maxLength={4000} aria-label={zh ? '消息' : 'Message'}
             placeholder={privateMode ? (zh ? `问${group.agentName}一个问题` : `Ask ${group.agentName}`) : (zh ? `发消息，输入 @ 可以提问${group.agentName}` : `Message the group. Type @ to ask ${group.agentName}`)}
             onChange={event => { setDraft(event.target.value); updateMention(event.target.value, event.target.selectionStart) }}
@@ -522,7 +524,7 @@ export default function LabGroupRoom({ onWork, slug, invite, language, zh, user,
           {composer}
         </section>
       </div>
-      {modal === 'projects' && <Projects key={slug} slug={slug} manager={manager} user={user} sections={data.sections} source={origin} zh={zh} onClose={()=>setModal(null)} jump={jump} />}
+      {modal === 'projects' && <Projects allowPublic={group.visibility==='public'} key={slug} slug={slug} manager={manager} user={user} sections={data.sections} source={origin} zh={zh} onClose={()=>setModal(null)} jump={jump} />}
       {modal === 'memory' && <GroupMemory slug={slug} zh={zh} manager={manager} sections={data.sections} onClose={() => setModal(null)} />}
       {evidence && <AnswerContext slug={slug} zh={zh} message={evidence} onClose={() => setEvidence(null)}
         jump={id => { setEvidence(null); jump(id) }}

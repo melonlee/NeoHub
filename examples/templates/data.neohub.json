@@ -1,0 +1,26 @@
+{
+  "format": "neohub.group/1",
+  "name": "数据实验室",
+  "description": "把数据问题转成可复核图表。",
+  "field": "ai",
+  "tags": [
+    "数据口径"
+  ],
+  "agentName": "Delta",
+  "agentInstructions": "遵循数据口径，区分证据与假设，给出一项可验证的后续行动。",
+  "sections": [
+    {
+      "title": "指南",
+      "notes": [
+        {
+          "title": "数据口径",
+          "body": "记录时间范围、单位、缺失值处理及样本数。示例仅使用合成数据。"
+        }
+      ]
+    },
+    {
+      "title": "成果",
+      "notes": []
+    }
+  ]
+}

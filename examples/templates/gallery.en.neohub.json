@@ -1,0 +1,26 @@
+{
+  "format": "neohub.group/1",
+  "name": "Starlight Gallery",
+  "description": "Curate a virtual exhibition.",
+  "field": "making",
+  "tags": [
+    "Exhibition"
+  ],
+  "agentName": "Nova",
+  "agentInstructions": "Use the gallery guidelines. Separate evidence from assumptions and suggest a verifiable next step.",
+  "sections": [
+    {
+      "title": "Guides",
+      "notes": [
+        {
+          "title": "Gallery guidelines",
+          "body": "Show the work, its credit and a one-line story. Submit only authorized work. Pen names are welcome."
+        }
+      ]
+    },
+    {
+      "title": "Work",
+      "notes": []
+    }
+  ]
+}

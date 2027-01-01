@@ -25,6 +25,12 @@ const LIMIT = {
   pending: 1, active: 3, previewResources: 3, previewMessages: 20, page: 50, members: 100,
   perMinute: 20, groupAnswers: 3, sources: 6, chunk: 600, chunks: 400, recent: 8, answerTokens: 1200,
 }
+const specialists = [
+  {name:'Scout',zh:'资料研究',en:'Research',instruction:'对照资料，区分已有证据和未验证推测，列出需要进一步核查的出处。'},
+  {name:'Pixel',zh:'设计建议',en:'Design',instruction:'提供可实施的设计建议，考虑排版、颜色、移动端和可访问性。'},
+  {name:'Patch',zh:'实现建议',en:'Implementation',instruction:'给出最小实现方案与测试步骤。没有执行权限，不得声称已修改或运行代码。'},
+  {name:'Review',zh:'验收检查',en:'Review',instruction:'按小组约定检查提议，列出具体差异、验收步骤和未验证的结论。'},
+]
 const DAY_MS = 86_400_000
 // Recorded in schema_migrations once the example groups are written, so they are written only once.
 const SEED_MARK = 'lab-group-seeds'
@@ -247,10 +253,15 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
     if ((owner || staff) && row.review_note) view.reviewNote = row.review_note
     return view
   }
+  function availableAgents(group) {
+    const names = new Set([group.agent_name,...statements.members.all(group.id).map(m=>m.display_name)])
+    return specialists.filter(a=>!names.has(a.name))
+  }
   function messageView(row) {
     if (row.deleted_at) return { id: row.id, seq: row.seq, rev: row.rev, deleted: true }
     return {
       id: row.id, seq: row.seq, rev: row.rev, kind: row.kind, body: row.body,
+      ...(row.kind === 'agent' && { agentName:parse(row.mentions_json,[]).find(m=>m.startsWith('assistant:'))?.slice(10) }),
       author: row.author_id ? { id: row.author_id, name: row.author_name || '' } : null,
       replyTo: row.reply_to, mentions: parse(row.mentions_json, []), citations: parse(row.citations_json, []),
       private: Boolean(row.private_to), pairId: row.private_to ? row.pair_id : null,
@@ -419,7 +430,7 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
     return { body: clean, citations: sources.filter(source => used.has(source.n)).map(({ n, resourceId, title, kind, version, chunks }) => ({ n, resourceId, title, kind, version, chunks })) }
   }
   function startAnswer(group, asker, question, { privateTo, pairId, replyTo }, context) {
-    const row = post(group.id, { kind: 'agent', body: '', privateTo, pairId, replyTo, askedBy: asker.id, question, agentStatus: 'streaming' })
+    const row = post(group.id, { kind: 'agent', mentions:['assistant:'+group.agent_name], body: '', privateTo, pairId, replyTo, askedBy: asker.id, question, agentStatus: 'streaming' })
     answering.set(asker.id, row.id)
     busyGroups.set(group.id, (busyGroups.get(group.id) || 0) + 1)
     track(runAnswer(group, asker, row, question, context).finally(() => {
@@ -596,6 +607,7 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
     nowIso, text, short, publish, provider, model, tokenQuota, closing, track, answering, busyGroups, limits: LIMIT,
   })
   const service = {
+    showcase:projects.showcase,
     discover(user, offset = 0) {
       const minutes = Number(offset)
       const shift = Number.isInteger(minutes) && Math.abs(minutes) <= 840 ? minutes * 60_000 : 0
@@ -613,7 +625,7 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
 
     apply(user, input) {
       requireUser(user)
-      if (user.plan !== 'pro') fail(403, 'PRO_REQUIRED', '只有 创作者可以申请创建小组。')
+      if (user.plan !== 'pro') fail(403, 'PRO_REQUIRED', '只有创作者可以申请创建小组。')
       const slug = typeof input.slug === 'string' ? input.slug.trim() : ''
       if (!SLUG.test(slug) || RESERVED_SLUGS.has(slug)) fail(400, 'INVALID_GROUP_SLUG', '链接只能用小写字母、数字和连字符，3 到 32 位，且不能以连字符开头或结尾。')
       const fields = groupFields(input)
@@ -640,7 +652,10 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
       // A rejected application goes back to review when its owner resubmits it.
       const status = group.status === 'rejected' && input.resubmit === true ? 'pending' : group.status
       if (status === 'pending' && group.status === 'rejected' && (Object.fromEntries(statements.ownedByStatus.all(user.id).map(row => [row.status, row.n])).pending || 0) >= LIMIT.pending) fail(409, 'APPLICATION_PENDING', '你有一个申请正在审核中，审核结束后才能提交新的申请。')
-      statements.updateGroup.run({ id: group.id, ...fields, tags: JSON.stringify(fields.tags), status, now: nowIso() })
+      db.transaction(() => {
+        if (fields.visibility === 'private' && group.visibility === 'public') projects.withdrawAll(group.id)
+        statements.updateGroup.run({ id: group.id, ...fields, tags: JSON.stringify(fields.tags), status, now: nowIso() })
+      })()
       publish(group.id, { type: 'group' })
       return groupView(statements.byId.get(group.id), { role: 'owner', owner: true })
     },
@@ -656,6 +671,7 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
       const { group, role, staff, invited } = context
       const viewerRole = role || (invited ? 'invited' : user ? 'guest' : 'visitor')
       const base = { group: groupView(group, { role, owner: role === 'owner', staff }), role: viewerRole, staff, cursor: group.last_seq }
+      if (role) base.group.specialists = availableAgents(group).map(({name,zh,en})=>({name,zh,en}))
       if (invited) return { ...base, sections: [], messages: [], members: [] }
       if (!user) {
         const rows = statements.before.all({ group: group.id, before: Number.MAX_SAFE_INTEGER, viewer: '', limit: LIMIT.previewMessages })
@@ -726,8 +742,13 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
         replyTo = target.id
       }
       if (statements.recentPosts.get(user.id, new Date(now() - 60_000).toISOString()).n >= LIMIT.perMinute) fail(429, 'MESSAGE_RATE_LIMITED', '发得太快了，稍等一会儿再发。')
+      const specialist = /^@(Scout|Pixel|Patch|Review)(?=\s|$|[，,:：])/.exec(body)
+      const selected = specialist && availableAgents(group).find(a=>a.name === specialist[1])
+      if (selected && !mentions.includes('agent')) mentions.push('agent')
+      const responder = selected ? {...group,agent_name:selected.name,
+        agent_instructions:group.agent_instructions+'\n本轮职责：'+selected.instruction} : group
       const asks = isPrivate || mentions.includes('agent')
-      const question = body.split(`@${group.agent_name}`).join(' ').replace(/\s+/g, ' ').trim() || body
+      const question = body.split(`@${responder.agent_name}`).join(' ').replace(/\s+/g, ' ').trim() || body
       const standalone = input.standalone === true && !replyTo
       let context
       if (asks) {
@@ -747,7 +768,7 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
       const row = post(group.id, { authorId: user.id, kind: 'user', body, replyTo, mentions, privateTo: isPrivate ? user.id : null, pairId })
       const result = { message: messageView(row) }
       if (asks) {
-        result.answer = messageView(startAnswer(group, { id: user.id, displayName: user.displayName }, question, { privateTo: row.private_to, pairId, replyTo: row.id }, context))
+        result.answer = messageView(startAnswer(responder, { id: user.id, displayName: user.displayName }, question, { privateTo: row.private_to, pairId, replyTo: row.id }, context))
       }
       return result
     },

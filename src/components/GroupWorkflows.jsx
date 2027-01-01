@@ -1,3 +1,4 @@
+import { TemplateCatalog } from './TemplateCatalog'
 import React, { useState, useEffect } from 'react'
 import { CloseIcon } from '../icons'
 import { getResource, groupAction, groupError, listGroups, updateResource } from '../lib/groupsClient'
@@ -143,7 +144,8 @@ export function TemplateImport({ zh, setForm, form }) {
       tags:v.tags.join(', '), slug:'', visibility:'private', template:{ format:v.format, sections:v.sections } })
   })
   return <div className="group-flow">
-    <label className="lab-field"><span>{zh ? '从模板创建（可选）' : 'Start from a template (optional)'}</span><input type="file" accept=".json" onChange={e => { if (e.target.files[0]) read(e.target.files[0]); e.target.value='' }} /></label>
+    <TemplateCatalog zh={zh} read={read}/>
+    <label className="lab-button nh-upload"><span>{zh ? '导入本地模板' : 'Import local template'}</span><input type="file"  accept=".json" onChange={e => { if (e.target.files[0]) read(e.target.files[0]); e.target.value='' }} /></label>
     {notice}
     {form.template && <><strong>{zh ? '检查助教说明和即将导入的笔记' : 'Check instructions and notes before submitting'}</strong>
       {form.template.sections.map((s,i) => <details key={i}><summary>{s.title} ({s.notes.length})</summary>

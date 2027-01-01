@@ -35,9 +35,9 @@ async function configure() {
   await check({ apiKey:key, baseUrl:base, model })
   const file = '.env.local'
   const before = await readFile(file,'utf8').catch(e => { if (e.code !== 'ENOENT') throw e; return '' })
-  const fields = { LLM_BASE_URL:base, LLM_MODEL:model, LLMKEY:key, LLM_API_FORMAT:format==='2'?'responses':'chat-completions', NEOHUB_MODELS:model }
+  const fields = { LLM_PROVIDER:base === local && key === 'ollama' && format !== '2' ? 'ollama' : 'compatible', LLM_BASE_URL:base, LLM_MODEL:model, LLMKEY:key, LLM_API_FORMAT:format==='2'?'responses':'chat-completions', NEOHUB_MODELS:model }
   if (await prompt('替换模型配置并限定为此模型？ / Save this model only to .env.local? [y/N] ') !== 'y') return
-  const lines = before.split(/\r?\n/).filter(s => !/^\s*(?:export\s+)?(llmkey|LLMKEY|LLM_BASE_URL|LLM_MODEL|LLM_API_FORMAT|NEOHUB_MODELS|FANTASY_MODELS)\s*=/.test(s))
+  const lines = before.split(/\r?\n/).filter(s => !/^\s*(?:export\s+)?(llmkey|LLMKEY|LLM_PROVIDER|LLM_BASE_URL|LLM_MODEL|LLM_API_FORMAT|NEOHUB_MODELS|FANTASY_MODELS)\s*=/.test(s))
   for (const [name,value] of Object.entries(fields)) lines.push(name+'="'+value+'"')
   if (!before) lines.push('NEOHUB_ALLOW_GUESTS=0')
   const tmp = file+'.'+randomUUID()

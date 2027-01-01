@@ -1,11 +1,12 @@
+import { websiteOrigin } from '../lib/desktop'
 import React, { useEffect, useState } from 'react'
-import { groupAction, groupError, getResource } from '../lib/groupsClient'
+import { groupAction, groupError } from '../lib/groupsClient'
 import { Dialog } from './GroupWorkflows'
 import './projects.css'
 
 const states = { open:['待领取','Open'], active:['进行中','In progress'], review:['待验收','In review'], done:['已完成','Done'] }
 
-export function Projects({ zh,slug,manager,user,source,sections,onClose,jump }) {
+export function Projects({ allowPublic,zh,slug,manager,user,source,sections,onClose,jump }) {
   const t = (cn,en) => zh ? cn : en
   const [list,setList] = useState([])
   const [project,setProject] = useState(null)
@@ -15,6 +16,7 @@ export function Projects({ zh,slug,manager,user,source,sections,onClose,jump }) 
   const [name,setName] = useState('')
   const [body,setBody] = useState('')
   const [noteId,setNoteId] = useState('')
+  const [working,setWorking] = useState(false)
   const [pending,setPending] = useState(false)
   const [error,setError] = useState('')
   const [origin,setOrigin] = useState(source)
@@ -23,7 +25,7 @@ export function Projects({ zh,slug,manager,user,source,sections,onClose,jump }) 
   const latest = file?.versions.at(-1)
   const notes = sections.flatMap(s => s.resources).filter(r => r.kind === 'note' && !r.art)
   function edit(f) {
-    setName(f?.name || ''); setBody(f?.versions.at(-1).body || ''); setCompare(0)
+    setWorking(Boolean(f)); setName(f?.name || ''); setBody(f?.versions.at(-1).body || ''); setCompare(0)
   }
   async function load(id,action,fields = {}) {
     setPending(true); setError('')
@@ -31,7 +33,7 @@ export function Projects({ zh,slug,manager,user,source,sections,onClose,jump }) 
       let link = {}
       if (['task','write'].includes(action)) {
         if (origin) link.messageId = origin.id
-        if (noteId) link = { ...link,noteId,noteVersion:(await getResource(slug,noteId)).resource.version }
+        if (noteId) link = { ...link,noteId,noteVersion:notes.find(n=>n.id===noteId)?.version }
       }
       const result = await groupAction(slug,id ? 'projects/'+id : 'projects',
         action ? { action,revision:project?.revision,...fields,...link } : undefined)
@@ -64,10 +66,10 @@ export function Projects({ zh,slug,manager,user,source,sections,onClose,jump }) 
           <button className="lab-link" onClick={() => load()}>← {t('所有项目','Projects')}</button>
           <button className="lab-link" onClick={() => load(project.id)}>{t('重新载入','Reload')} · r{project.revision}</button>
         </div>
-        <label>{t('关联笔记','Reference note')}
+        <details><summary>{t('关联笔记','Reference note')}{noteId ? ' · '+notes.find(n=>n.id===noteId)?.title : ''}</summary>
           <select value={noteId} onChange={e => setNoteId(e.target.value)}><option value="">{t('不关联','None')}</option>
             {notes.map(n => <option key={n.id} value={n.id}>{n.title}</option>)}</select>
-        </label>
+        </details>
         <strong>{t('任务','Tasks')}</strong>
         {project.tasks.map(item => {
           const button = (action,label) => <button className="lab-link" onClick={() => act(action,{taskId:item.id})}>{label}</button>
@@ -82,19 +84,29 @@ export function Projects({ zh,slug,manager,user,source,sections,onClose,jump }) 
             </div>
           </div>
         })}
-        <input placeholder={t('添加任务','New task')} value={task} maxLength={160} onChange={e => setTask(e.target.value)}/>
-        <button className="lab-button" disabled={!task.trim()} onClick={() => act('task',{title:task})}>{t('添加任务','Add task')}</button>
+        <div className="nh-row"><input placeholder={t('添加任务','New task')} value={task} maxLength={160} onChange={e => setTask(e.target.value)}/>
+        <button className="lab-button" disabled={!task.trim()} onClick={() => act('task',{title:task})}>{t('添加任务','Add task')}</button></div>
         <strong>{t('共享文件','Shared files')}</strong>
         <div className="group-actions">
           {project.files.map(f => <button className="lab-button" key={f.name} onClick={() => edit(f)}>{f.name} · v{f.versions.length}{f.approved === f.versions.length && ' ✓'}</button>)}
-          <button className="lab-link" onClick={() => edit(null)}>＋ {t('新文件','New file')}</button>
+          <button className="lab-link" onClick={() => {edit(null);setWorking(true)}}>＋ {t('新文件','New file')}</button>
         </div>
+        {(working || !project.files.length) && <>
         {latest && <><small>{latest.author.name} · {new Date(latest.at).toLocaleString()} {link(latest)}
           {latest.noteVersion && ' · '+(notes.find(n=>n.id===latest.noteId)?.title || t('原笔记','Note'))+' @ '+latest.noteVersion}
           {latest.taskId && ' · '+project.tasks.find(v=>v.id===latest.taskId)?.title}
           {latest.restoredFrom && ' ↩ v'+latest.restoredFrom}</small>
           {file.approved && <small>✓ v{file.approved} · {file.reviewer.name}</small>}
           {manager && file.approved !== file.versions.length && <button className="lab-link" disabled={body !== latest.body} onClick={() => act('approve',{name})}>{t('审核通过当前版本','Approve current version')}</button>}
+          {allowPublic && <details className="group-flow">
+            <summary>{t('公开作品','Showcase')}</summary>
+            <p>{t('任何拿到链接的人都能看到文件名和本版全文。不会附加讨论、作者或历史。新版本会撤下旧链接。','Anyone with the link can read the filename and current text. No discussion, author or history is included. Saving a new version revokes the link.')}</p>
+            {file.publication && <input aria-label={t('公开链接','Public URL')} readOnly onFocus={e=>e.target.select()} value={websiteOrigin()+'/showcase/'+slug+'/'+project.id+'/'+file.publication.key}/>}
+            {latest.author.id===user.id && !file.consented && <button className="lab-button" disabled={body!==latest.body} onClick={()=>act('consent',{name,confirm:true})}>{t('同意管理员公开此版本','Allow publication of this version')}</button>}
+            {!file.consented && <small>{t('等待作者授权','Awaiting author consent')}</small>}
+            {manager && file.consented && !file.publication && <button className="lab-button" disabled={body!==latest.body || file.approved!==file.versions.length} onClick={()=>act('publish',{name,confirm:true})}>{t('确认生成公开链接','Publish reviewed version')}</button>}
+            {(manager || latest.author.id===user.id) && file.consented && <button className="lab-link" onClick={()=>act('withdraw',{name})}>{t('撤回授权并取消公开','Withdraw and unpublish')}</button>}
+          </details>}
           {file.versions.length>1 && <select value={compare} onChange={e=>setCompare(Number(e.target.value))}>
             <option value={0}>{t('对照历史版本','Compare versions')}</option>
             {file.versions.slice(0,-1).map((v,i)=><option key={i} value={i+1}>v{i+1} · {v.author.name} · {new Date(v.at).toLocaleString()}</option>)}
@@ -103,10 +115,10 @@ export function Projects({ zh,slug,manager,user,source,sections,onClose,jump }) 
         </>}
         <select value={taskId} onChange={e=>setTaskId(e.target.value)}><option value="">{t('关联任务（可选）','Link a task (optional)')}</option>
           {project.tasks.map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select>
-        <input placeholder="brief.md" maxLength={80} value={name} onChange={e=>{setName(e.target.value);setCompare(0)}}/>
-        <textarea rows={6} placeholder={t('粘贴要共享的文本，支持 md / txt / json / html','Paste text to share · md / txt / json / html')} value={body} maxLength={20000} onChange={e=>setBody(e.target.value)}/>
+        <input readOnly={!!latest} placeholder="brief.md" maxLength={80} value={name} onChange={e=>{setName(e.target.value);setCompare(0)}}/>
+        <textarea rows={4} placeholder={t('粘贴要共享的文本，支持 md / txt / json / html','Paste text to share · md / txt / json / html')} value={body} maxLength={20000} onChange={e=>setBody(e.target.value)}/>
         <small>{t('保存后组员可查看全部历史。请移除密钥和私人信息。','All versions are visible to members. Remove credentials and personal data.')}</small>
-        <button className="lab-button lab-button--dark" disabled={!body.trim() || !name.trim() || latest?.body===body} onClick={()=>act('write',{name,body,taskId})}>{t('保存共享版本','Save shared version')}</button>
+        <button className="lab-button lab-button--dark" disabled={!body.trim() || !name.trim() || latest?.body===body} onClick={()=>act('write',{name,body,taskId})}>{t('保存共享版本','Save shared version')}</button></>}
       </>}
     </fieldset>
   </Dialog>

@@ -1,4 +1,4 @@
-.lab-dialog--wide { width: min(680px,94vw); }
+.lab-dialog.lab-dialog--wide { width: min(680px,94vw); }
 .nh-project { border: 0; padding: 0; margin: 0; }
 .nh-project :is(input,textarea,select),.group-flow .nh-input {
   width:100%; min-width:0; padding:10px 12px; border:1px solid #8885;
@@ -8,3 +8,14 @@
 .nh-project [role=alert] { color:#b84628 }
 .nh-project .group-actions { flex-wrap:wrap }
 .nh-project .group-context-card { padding:12px; border:1px solid #8884; border-radius:12px }
+.nh-project .nh-row { display:flex; align-items:center; gap:8px }
+.nh-row .lab-button { flex-shrink:0 }
+.lab-apply .nh-catalog { padding:16px; border:1px solid #8896bf52; border-radius:16px }
+.nh-catalog > summary { font-weight:650; color:#1848ac }
+.nh-catalog[open] > :not(summary) { margin-top:14px }
+.nh-catalog .group-context-card { padding:16px; border-radius:12px; background:#f6f8ff }
+.nh-catalog .group-context-card > .group-actions { margin-top:14px }
+.nh-catalog .group-context-card > details { margin:5px 0 }
+.nh-upload { position:relative; width:max-content }
+.nh-upload input { position:absolute; inset:0; opacity:0; cursor:pointer; width:100% }
+.nh-upload:focus-within { outline:2px solid #1748ac }

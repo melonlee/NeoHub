@@ -43,7 +43,9 @@ export function loadConfig({ root = PROJECT_ROOT, env = process.env } = {}) {
   }
   // Never send self-hosted credentials to an implicit third-party gateway.
   // Select a complete provider profile. Never pair a new key with a legacy URL or vice versa.
-  const llmKey = values.LLMKEY ?? values.llmkey
+  const ollama = values.LLM_PROVIDER === 'ollama'
+  if (ollama && !values.LLM_BASE_URL) values.LLM_BASE_URL = 'http://127.0.0.1:11434/v1'
+  const llmKey = ollama ? 'ollama' : values.LLMKEY ?? values.llmkey
   const useLLM = llmKey !== undefined || values.LLM_BASE_URL !== undefined || values.LLM_MODEL !== undefined
   if (llmKey && !values.LLM_BASE_URL) throw new Error('Set LLM_BASE_URL with LLMKEY')
   if (!useLLM && values.MODEL_CROSS_KEY && !values.MODEL_CROSS_URL) throw new Error('Set MODEL_CROSS_URL with MODEL_CROSS_KEY')
@@ -85,11 +87,11 @@ export function loadConfig({ root = PROJECT_ROOT, env = process.env } = {}) {
       baseUrl: (useLLM ? values.LLM_BASE_URL : values.MODEL_CROSS_URL) || '',
       model: (useLLM ? values.LLM_MODEL : values.MODEL_CROSS_MODEL) || '',
       // Comma-separated model ids offered to users; `*` offers the full upstream catalog.
-      allowedModels: values.FANTASY_MODELS?.trim() === '*' ? null
+      allowedModels: (ollama && !values.FANTASY_MODELS?.trim()) || values.FANTASY_MODELS?.trim() === '*' ? null
         : values.FANTASY_MODELS?.trim() ? values.FANTASY_MODELS.split(',').map(id => id.trim()).filter(Boolean) : DEFAULT_ALLOWED_MODELS,
       timeoutMs: number(values.MODEL_CROSS_TIMEOUT_MS, 120_000, 1000, 600_000),
       reasoningEffort: ['low', 'medium', 'high'].includes(values.MODEL_CROSS_REASONING_EFFORT) ? values.MODEL_CROSS_REASONING_EFFORT : undefined,
-      apiFormat: (values.LLM_API_FORMAT || values.MODEL_CROSS_API_FORMAT) === 'responses' ? 'responses' : 'chat-completions',
+      apiFormat: !ollama && (values.LLM_API_FORMAT || values.MODEL_CROSS_API_FORMAT) === 'responses' ? 'responses' : 'chat-completions',
     },
     runtime: {
       command: values.FANTASY_CCB_COMMAND || manifest.command || '',

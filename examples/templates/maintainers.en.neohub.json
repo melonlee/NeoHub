@@ -1,0 +1,26 @@
+{
+  "format": "neohub.group/1",
+  "name": "Open Source Crew",
+  "description": "Triage issues and prepare releases.",
+  "field": "ai",
+  "tags": [
+    "Open source"
+  ],
+  "agentName": "Merge",
+  "agentInstructions": "Use the release checks. Separate evidence from assumptions and suggest a verifiable next step.",
+  "sections": [
+    {
+      "title": "Guides",
+      "notes": [
+        {
+          "title": "Release checks",
+          "body": "Use sanitized reproductions. Record fixes, compatibility, migration and rollback steps."
+        }
+      ]
+    },
+    {
+      "title": "Work",
+      "notes": []
+    }
+  ]
+}

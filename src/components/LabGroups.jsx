@@ -300,7 +300,7 @@ function GroupApply({ zh, language, user, navigate, resubmit, isSidebarOpen, onT
         <form className="lab-apply" onSubmit={submit} noValidate>
           <h1>{resubmit ? (zh ? '修改后重新提交' : 'Edit and resubmit') : (zh ? '申请创建兴趣小组' : 'Apply to start an interest group')}</h1>
           <p className="lab-apply__lede">{zh ? '创作者可以申请。管理员审核通过后小组上线，结果会出现在「我加入的」里。' : 'Creators can apply. Once an admin approves it, the group opens and the result shows under Mine.'}</p>
-          {!canApply && <p className="lab-notice">{zh ? '只有 创作者可以申请创建小组。' : 'Only Creators can start a group.'}</p>}
+          {!canApply && <p className="lab-notice">{zh ? '只有创作者可以申请创建小组。' : 'Only Creators can start a group.'}</p>}
           {failure && <p className="lab-groups__error" id="lab-apply-error" role="alert">{failure.message}</p>}
           {!resubmit && canApply && <TemplateImport zh={zh} form={form} setForm={setForm} />}
           <fieldset className="lab-apply__fields" disabled={busy || loading || !canApply}>

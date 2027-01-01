@@ -1,0 +1,26 @@
+{
+  "format": "neohub.group/1",
+  "name": "设计工作室",
+  "description": "共建一套视觉规范。",
+  "field": "making",
+  "tags": [
+    "设计评审"
+  ],
+  "agentName": "Hue",
+  "agentInstructions": "遵循设计评审，区分证据与假设，给出一项可验证的后续行动。",
+  "sections": [
+    {
+      "title": "指南",
+      "notes": [
+        {
+          "title": "设计评审",
+          "body": "比较两版方案的对比度、键盘焦点、字号和窄屏表现，记录选择依据。"
+        }
+      ]
+    },
+    {
+      "title": "成果",
+      "notes": []
+    }
+  ]
+}

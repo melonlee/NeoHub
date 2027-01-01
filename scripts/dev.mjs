@@ -1,3 +1,4 @@
+import { loadRuntimeModule } from '../server/agent/runtime-module.js'
 import { spawn } from 'node:child_process'
 import { createApplication } from '../server/app.js'
 import { loadConfig } from '../server/config.js'
@@ -12,7 +13,8 @@ function vitePort(args) {
 const config = loadConfig()
 const port = vitePort(process.argv.slice(2))
 if (port) config.allowedOrigins = [...config.allowedOrigins, `http://127.0.0.1:${port}`, `http://localhost:${port}`]
-const application = await createApplication(config)
+const runtime = await loadRuntimeModule(process.env.NEOHUB_RUNTIME_MODULE)
+const application = await createApplication(config,{ runtime })
 const address = await application.listen()
 console.log(`Agent API: ${address}`)
 const viteEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('MYSQL_')))

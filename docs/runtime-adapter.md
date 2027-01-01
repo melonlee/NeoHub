@@ -36,3 +36,9 @@ These tests exercise the deterministic fixture. Production adapters also need is
 The first prototype should expose bounded read, write and edit operations on isolated per-run inputs and outputs. Use the existing per-run gateway with its token and caller quota, explicit write approval, and a cancellation signal before publishing. Only archive files after validation. No shell, outbound network or cross-group tools by default. Test rollback, symlinks, size limits, concurrent cancellation and recovery in the contract suite before enabling an adapter. No native executor is selected by this release.
 
 独立内核处于设计阶段。首版计划只在隔离任务目录读写，按任务鉴权、确认写入、检查大小和路径、支持取消，验证后再归档。当前没有启用独立执行器。
+
+## Using an external adapter on the Web server
+
+With a trusted, operator-reviewed module, run `NEOHUB_RUNTIME_MODULE=/absolute/path/adapter.mjs npm start`. The Web and development entry points call its exported `createRuntime()` and validate the two methods described above. Child processes, tool isolation, cleanup and error handling are the adapter author's responsibility. The module runs with server privileges. Never point this setting at an upload or user workspace. An invalid module fails startup. Leave it unset to retain the CCB adapter. The bundled Mac entry point and scripted demo do not use this switch.
+
+在启动 Web 服务的终端中设置 NEOHUB_RUNTIME_MODULE，指向经管理员审查的绝对 .mjs 路径。模块拥有服务端权限，只能使用可信代码。错误模块会阻止启动。默认仍用 CCB 适配器，桌面入口和演示不读取该开关。

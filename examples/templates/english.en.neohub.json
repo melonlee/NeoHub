@@ -1,0 +1,26 @@
+{
+  "format": "neohub.group/1",
+  "name": "English Corner",
+  "description": "Practise a short conversation.",
+  "field": "language",
+  "tags": [
+    "Conversation"
+  ],
+  "agentName": "Echo",
+  "agentInstructions": "Use the practice method. Separate evidence from assumptions and suggest a verifiable next step.",
+  "sections": [
+    {
+      "title": "Guides",
+      "notes": [
+        {
+          "title": "Practice method",
+          "body": "Restate your partner’s idea and ask an open question. Keep one more natural phrasing."
+        }
+      ]
+    },
+    {
+      "title": "Work",
+      "notes": []
+    }
+  ]
+}

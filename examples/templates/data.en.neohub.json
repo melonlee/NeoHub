@@ -1,0 +1,26 @@
+{
+  "format": "neohub.group/1",
+  "name": "Data Lab",
+  "description": "Make reproducible charts.",
+  "field": "ai",
+  "tags": [
+    "Analysis"
+  ],
+  "agentName": "Delta",
+  "agentInstructions": "Use the data definitions. Separate evidence from assumptions and suggest a verifiable next step.",
+  "sections": [
+    {
+      "title": "Guides",
+      "notes": [
+        {
+          "title": "Data definitions",
+          "body": "Specify time range, units, missing values and sample size. Use synthetic example data only."
+        }
+      ]
+    },
+    {
+      "title": "Work",
+      "notes": []
+    }
+  ]
+}
