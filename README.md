@@ -6,7 +6,7 @@
 
 **Host an interest group where people and an AI assistant work together.**
 
-**English** · [简体中文](README.zh-CN.md) · [36-second silent tour](docs/media/en/tour.mp4) · [Technical architecture](#technical-architecture) · [Quick start](#quick-start) · [Setup](#connect-your-services)
+**English** · [简体中文](README.zh-CN.md) · [36-second silent tour](docs/media/en/tour.mp4) · [Technical architecture](#technical-architecture) · [Group memory](#ai-native-group-context-and-memory) · [Recovery and replay](#context-recovery-and-event-replay) · [Quick start](#quick-start) · [Setup](#connect-your-services)
 
 `Web`　`macOS · Apple Silicon`　`Admin console`　`Self-hosted`　`0.1.4`
 
@@ -20,11 +20,39 @@ NeoHub gives your group a chat and a shared shelf of references. Each member get
 
 **Where does work run?** Web runs the agent and keeps workspace files on the server. On macOS, Electron starts a local Node.js process, so tasks and files stay on the Mac. Both clients use the self-hosted server for accounts, group references, model access and quotas. The server can store its data in [MySQL](docs/mysql.md).
 
-**What does the assistant remember?** Reply to a message to focus on up to six public turns in that thread. Otherwise the assistant uses up to eight recent public turns. Managers can confirm up to four short shelf notes as group memory, each limited to 600 characters. Editing a note requires reconfirmation. Removing it from memory leaves the note searchable.
-
-**What if people disagree?** The prompt distinguishes member suggestions, assistant replies and confirmed notes. For short references like “Revise this one,” NeoHub keeps the draft unsent and asks you to select a message or clarify. More complex conflicts rely on the model asking a follow-up and need human review.
-
 **How does the CC agent core work?** Chat and Build use the same [runtime adapter](docs/runtime-adapter.md) for file tasks. Setup builds **Claude Code Best (CCB)** separately with Bun. The adapter starts it as a Node.js subprocess and exchanges instructions, session events and permission requests over `stream-json`. The agent calls the model gateway with a per-run token. The workspace streams progress over SSE and saves generated files to the Library for reuse.
+
+### AI-native group context and memory
+
+The group is discussing two exhibit pages, one blue and one orange. When Mia says “Revise this one,” Nova needs to know which page she means and which requirements the group has agreed on.
+
+- **Clarify the target.** For short references like this, NeoHub holds the draft. Pick a public message, add detail or choose **Send without history**. Until you confirm, the group sees no post and the model receives no request. More complex conflicts rely on the assistant asking a follow-up and need human review.
+- **Choose the conversation.** A reply follows up to six public messages in the selected thread. An ordinary question uses up to eight recent public messages. Private exchanges and deleted messages stay out of that history. Sending without history still allows group memory and shelf search.
+- **Confirm lasting decisions.** In **Group memory**, owners and group admins can review and confirm up to four shelf notes of 600 characters each. They accompany every question until edited or removed. Edits require fresh confirmation. Removed notes remain searchable. Suggestions and AI answers never become group decisions automatically.
+
+| Confirm the gallery guidelines | Compare the revised note with the earlier version |
+| --- | --- |
+| [![A confirmed memory with its reviewer and date](docs/media/en/memory.webp)](docs/media/en/memory.webp) | [![The new Friday deadline and the earlier guidelines in Version history](docs/media/en/versions.webp)](docs/media/en/versions.webp) |
+
+### Context recovery and event replay
+
+**Check what informed an answer.** Open **Answer context** under a new reply to see the question, selected messages, sources supplied to the assistant and versions it cited. Select a message to return to the discussion. NeoHub checks access again, hides deleted content and flags changed sources. Owners and group admins can inspect the last 20 previous versions of a note in **Version history**.
+
+Suppose Mia adds a Friday deadline after Nova answers. The old answer flags the change so members can check what the guidelines said at the time. To continue the work, select **Review workspace brief**, edit the excerpt and take it to Chat or Build.
+
+| What happened | How NeoHub recovers |
+| --- | --- |
+| The client reconnects | Groups catch up on visible message changes by revision. Tasks resume the event stream after the last sequence number and skip duplicates. Replaying events updates the display without executing tools again. |
+| You reopen a task | The server loads a saved snapshot and applies later events in order to reconstruct recorded text, tool steps, file references and task status. |
+| A model connection drops | For eligible transient errors, NeoHub can attempt to continue the same task up to twice if the runtime session is recoverable and its task token is still valid. |
+| The task host restarts | Saved progress remains visible. Interrupted tasks are marked failed. Check the files already created before retrying to avoid repeating external actions. |
+
+<details>
+<summary>How can developers verify replay?</summary>
+
+With an authorized session, open an SSE connection to `/api/groups/{slug}/events?after={rev}` or `/api/runs/{id}/events?after={seq}` using the last revision or sequence number received. The group stream sends up to 500 changed messages per connection before switching to live updates. It retains the current state of each message. It cannot replay every token of an earlier reply or recover deleted text.
+
+</details>
 
 ### Real-time voice in Build
 
@@ -52,7 +80,7 @@ The blue version reveals a painting when you click a star. The orange one shows 
 | --- | --- |
 | ![Selecting a public message about the blue version](docs/media/en/clarify.webp) | ![Reviewing the thread, confirmed memory and source version](docs/media/en/context.webp) |
 
-Choose **Review workspace brief** to edit the question, selected thread, answer, active memories and citations before taking them into Chat or Build. Unrelated recent messages stay out. New answers store a context record with references to messages and source versions. NeoHub checks access and freshness again when you open it. Private exchanges never become group memory automatically.
+Choose **Review workspace brief** to edit the question, selected thread, answer, active memories and citations before taking them into Chat or Build. Unrelated recent messages stay out. New answers store a context record with references to messages and source versions.
 
 <details>
 <summary>What if Mia wants to ask about using a pen name in private?</summary>
@@ -173,7 +201,7 @@ Run `npm run build` and `npm start` for the [web app and API](http://127.0.0.1:3
 
 The configured providers receive relevant requests. The Mac client uses the `~/NeoHub` workspace and `~/Library/Application Support/NeoHub` data paths. Full access permits local file and network operations. Desktop usage reporting is opt-in via `FANTASY_USAGE_REPORTS=1`. Web activity is recorded on the host. Do not point this snapshot at an earlier product database.
 
-![NeoHub running in the macOS desktop client with a Chinese interface](docs/media/mac.webp)
+![NeoHub running in the macOS desktop client with an English interface](docs/media/en/mac.webp)
 
 ### Checks
 
