@@ -4,7 +4,7 @@
 
 ## 一句话介绍
 
-NeoHub 是一个可自托管的 AI 原生兴趣小组平台。和同好一起讨论、向 AI 提问，在个人工作台创作，把有用的答案留在小组资料架上。
+NeoHub 是一个可自托管的 AI 原生协作平台。你可以和组员、AI 智能体一起讨论、共享知识、生成图片，借助智能体开发应用。项目采用 React、Node.js、SQLite 和 Electron 构建。
 
 ## 项目介绍
 
@@ -16,7 +16,11 @@ NeoHub 支持 Web 和 macOS。管理后台提供小组审核、邀请、角色�
 
 ## GitHub About
 
-Self-hosted AI-native interest groups. Chat with people and an AI assistant, share references, and create reusable files in a personal workspace on web and macOS.
+A self-hosted, AI-native collaboration platform for people and AI agents. Group chat, shared knowledge, image generation, and agent-powered app building. Built with React, Node.js, SQLite, and Electron.
+
+## GitHub Topics
+
+`ai-agents`　`ai-native`　`collaboration`　`self-hosted`　`knowledge-base`　`group-chat`　`image-generation`　`coding-agent`　`llm`　`electron`　`react`　`nodejs`
 
 ## Project overview
 
