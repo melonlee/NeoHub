@@ -6,13 +6,19 @@
 
 **Host an interest group where people and an AI assistant work together.**
 
-**English** · [简体中文](README.zh-CN.md) · [36-second silent tour](docs/media/en/tour.mp4) · [Quick start](#quick-start) · [Setup](#connect-your-services)
+**English** · [简体中文](README.zh-CN.md) · [36-second silent tour](docs/media/en/tour.mp4) · [Product architecture](#product-architecture) · [Quick start](#quick-start) · [Setup](#connect-your-services)
 
 `Web`　`macOS · Apple Silicon`　`Admin console`　`Self-hosted`　`0.1.4`
 
 </div>
 
 NeoHub gives your group a chat and a shared shelf of references. Each member gets a personal workspace to draw, create files with an agent and reuse those files in another conversation.
+
+## Product architecture
+
+![Members take cited answers into a personal workspace and submit copies for review. Web, macOS and the admin console share a Node.js server with SQLite FTS5 search.](docs/media/en/architecture.webp)
+
+The self-hosted server manages group discussions and shared references. The web app runs the agent and stores personal files on the server. The macOS app does both on your Mac. Both clients use the server to reach your configured language, image and voice providers.
 
 ## How a group puts on an online exhibition
 
