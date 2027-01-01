@@ -112,14 +112,9 @@ export async function createApplication(config, { runtime: suppliedRuntime, prov
     secureCookies: Boolean(config.auth?.secureCookies),
     allowGuests: config.auth?.allowGuests !== false,
     trustProxy: Boolean(config.trustProxy),
+    reservedEmails: config.auth?.reservedEmails || [],
     adminEmails: config.auth?.adminEmails || [],
   })
-  for (const email of config.auth?.adminEmails || []) {
-    // Accounts that already existed before the allowlist was configured are
-    // promoted here; newer ones are promoted when they register or sign in, so
-    // a fresh deployment never needs a restart to reach the admin console.
-    try { await identity.promoteAdmin(email) } catch (error) { if (error.code !== 'USER_NOT_FOUND') throw error }
-  }
   const attachmentService = await createAttachmentService({ dataDir: config.dataDir })
   const skillService = await createSkillService(config.dataDir)
   const database = await openDatabase(config.dataDir)
@@ -549,7 +544,7 @@ export async function createApplication(config, { runtime: suppliedRuntime, prov
       return
     }
     if (url.pathname.startsWith('/api/auth/')) {
-      if (url.pathname === '/api/auth/me' && req.method === 'GET') { json(res, 200, { user: identity.current(req) }); return }
+      if (url.pathname === '/api/auth/me' && req.method === 'GET') { json(res, 200, { user: identity.current(req), ...(config.demo ? { demo:true } : {}) }); return }
       if (req.method !== 'POST') throw httpError(405, 'METHOD_NOT_ALLOWED', 'Method not allowed')
       if (url.pathname === '/api/auth/invite-requests') { json(res, 202, identity.requestInvite(req, await readJson(req, 1024))); return }
       // Roomier than an invite request: the form carries a 2,000 character introduction.

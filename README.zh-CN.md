@@ -20,6 +20,10 @@ NeoHub 把小组讨论、个人创作和资料库放在同一个工作台。组�
 
 ![兴趣小组中，Nova 引用资料架里的参展指南回答组员](docs/media/zh/groups.webp)
 
+点击回答下的依据，核对助教引用的[具体段落](docs/media/zh/citation.webp)。原文修订后会有提醒。选择「带到工作台」，删改摘录，再决定是否发送到 Chat 或交给 Build 的文件任务。
+
+![从小组回答带走摘录和出处](docs/media/zh/handoff.webp)
+
 <details>
 <summary>有些问题想先私下问，比如「我能用笔名参展吗？」</summary>
 
@@ -57,6 +61,14 @@ NeoHub 把小组讨论、个人创作和资料库放在同一个工作台。组�
 
 ![资料库日历和当天保存的三件作品](docs/media/zh/library.webp)
 
+### 把征稿启事交回小组
+
+在资料库里选一份 Markdown 或一张图片，确认要提交的副本。小组管理员审核通过后，其他人才能在资料架看到它。原文件留在个人资料库，退稿不会影响它。
+
+![向星光画廊投稿一份 Markdown 副本](docs/media/zh/submit.webp)
+
+回到小组，点击「小组简报」可以回顾已决定的事、待回答的问题和新资料。生成前能看到消息数量和用量提示。私问和已删除的消息不参与。点简报条目或精选问答可跳回原讨论。管理员可以修订笔记、查看历史版本，组主还可以导出模板。
+
 ### Build · 语音讨论下一步怎么改
 
 切到 Build，接通后可以口述修改意见、发起文件任务。下图是通话前的待机界面。
@@ -80,10 +92,17 @@ npm ci
 cp -n .env.example .env.local
 ```
 
-1. 在 `.env.local` 的 `FANTASY_ADMIN_EMAILS` 填自己的邮箱。单机评估保持 `FANTASY_HOST=127.0.0.1`。
-2. 执行 `npm run dev`，打开 [注册页](http://127.0.0.1:5173/signup)。名单内邮箱首次注册时留空邀请码即可成为管理员。当前注册流程不会验证邮箱所有权，先在本机完成管理员注册，再决定如何开放服务。
-3. 登录后从侧栏进入后台。邀请码可选择 Free 或 Pro。沿用原版配额策略，管理员免码注册默认为 Pro。Build 语音、高清绘画和申请创建小组需要 Pro，可在注册用户面板调整。没有购买入口。
-4. 不配置模型也能检查账号、菜单、资料库和小组。空白安装不生成演示数据。要体验示例小组，可在首次启动前设置 `FANTASY_LAB_GROUP_SEEDS=1`。
+### 先试试星光画廊
+
+执行 `npm run demo`，用终端显示的临时地址和账号登录。进入「兴趣小组 → 星光画廊」，发送「@Nova 按参展指南，点击星星后该展示什么？」。核对引用后选「带到工作台」，在 Chat 里补充「请做一个展览网页」。再从资料库选中展页，输入「写一份征稿启事」，把生成的 Markdown 投稿到小组，最后在小组里点「投稿」审核。
+
+演示无需密钥或 CCB。回复、插画和文件均为预设，Build 可查看待机界面。演示使用独立的临时数据库，按 Ctrl+C 退出并清理。
+
+### 自己部署
+
+1. 保持 `FANTASY_HOST=127.0.0.1`。在开放注册前执行 `npm run admin:init -- you@example.com`，把邮箱换成自己的，按提示输入密码。重复执行不会重置密码或提升已有普通账号。
+2. 执行 `npm run dev` 并[登录](http://127.0.0.1:5173/login)。在侧栏进入后台，按需发放 Free 或 Pro 邀请码。首位管理员为 Pro，Build 语音、高清绘画和创建小组需要 Pro。
+3. 新安装默认无演示内容。可在首次启动前设置 `FANTASY_LAB_GROUP_SEEDS=1` 加载示例小组。旧的管理员邮箱配置只保留地址，已有角色沿用数据库记录。当前注册流程不验证邮箱所有权，对外开放前请限制注册。
 
 只做 Web 开发且 Electron 下载失败时，可以用 `ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci`。运行桌面端前需补装对应的 Electron 二进制。
 
@@ -113,6 +132,10 @@ Chat 和 Build 文件任务需另行准备运行时。核实适用范围后，�
 ![macOS 客户端工作台](docs/media/mac.webp)
 
 ## 验证
+
+创建小组时可导入[画廊](examples/templates/gallery.neohub.json)、[读书会](examples/templates/book-club.neohub.json)或[开发小组](examples/templates/builders.neohub.json)模板。检查助教说明、栏目和笔记，填写新链接后提交审核。
+
+参考[运行时接口](docs/runtime-adapter.md)，执行 `npm run test:runtime` 可独立验证预设适配器。浏览器回归需要 Chrome，执行 `npm install --no-save --package-lock=false playwright-core` 后运行 `npm run test:demo`。
 
 ```sh
 npm run build

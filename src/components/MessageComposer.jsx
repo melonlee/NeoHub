@@ -38,7 +38,7 @@ function ContextMeter({ used, limit, zh }) {
   )
 }
 
-export default function MessageComposer({ onSend, onStop, isStreaming = false, submitting = false, disabled = false, initialValue = '', initialSkillIds, initialLibraryItems, inputRef, resetKey, t, language = 'en', model = '', models = [], modelLoading = false, onModelChange, conversationId, capabilities = {}, context = null, imageReference = null, onClearImageReference }) {
+export default function MessageComposer({ onSend, onStop, isStreaming = false, submitting = false, disabled = false, initialValue = '', initialSkillIds, initialLibraryItems, groupName, inputRef, resetKey, t, language = 'en', model = '', models = [], modelLoading = false, onModelChange, conversationId, capabilities = {}, context = null, imageReference = null, onClearImageReference }) {
   const zh = language === 'zh'
   const text = (key, fallback) => typeof t === 'function' ? t(key) : fallback
   const hintId = useId(), textareaRef = useRef(null), fileInputRef = useRef(null), entriesRef = useRef([]), draftRevision = useRef(0), sendingRef = useRef(false), dragDepth = useRef(0)
@@ -100,6 +100,15 @@ export default function MessageComposer({ onSend, onStop, isStreaming = false, s
   return <>
     <form className={`message-composer agent-composer${dragging ? ' is-dragging' : ''}${drawing ? ' is-drawing' : ''}`} onSubmit={event => { event.preventDefault(); submit() }} onDragEnter={event => { if (!event.dataTransfer.types.includes('Files')) return; event.preventDefault(); dragDepth.current += 1; setDragging(true) }} onDragOver={event => { if (event.dataTransfer.types.includes('Files')) { event.preventDefault(); event.dataTransfer.dropEffect = 'copy' } }} onDragLeave={event => { event.preventDefault(); dragDepth.current = Math.max(0, dragDepth.current - 1); if (!dragDepth.current) setDragging(false) }} onDrop={event => { event.preventDefault(); dragDepth.current = 0; setDragging(false); addFiles(event.dataTransfer.files) }}>
       {dragging && <div className="composer-drop-overlay">{zh ? '松开以添加附件' : 'Drop files to attach'}</div>}
+      {groupName && initialValue && value.startsWith(initialValue) && (
+        <div className="composer-library-chips">
+          <span className="composer-library-chip">
+            <strong>{groupName}</strong>
+            <button type="button" disabled={sending} aria-label={zh ? '移除小组摘录' : 'Remove group excerpt'}
+              onClick={() => { draftRevision.current += 1; setValue(value.slice(initialValue.length).trimStart()) }}>×</button>
+          </span>
+        </div>
+      )}
       {libraryItems.length > 0 && <div className="composer-library-chips" aria-label={zh ? '从资料库带入的内容' : 'From your library'}>{libraryItems.map(item => <span key={item.id} className="composer-library-chip" title={item.title}><LibraryItemIcon item={item}/><strong>{item.title}</strong><button type="button" disabled={sending} aria-label={`${zh ? '移除' : 'Remove'} ${item.title}`} onClick={() => { draftRevision.current += 1; setLibraryItems(current => current.filter(value => value.id !== item.id)) }}>×</button></span>)}</div>}
       {entries.length > 0 && <div className="composer-attachments" aria-label={zh ? '消息附件' : 'Message attachments'}>{entries.map(entry => <div key={entry.key} className={`composer-attachment${entry.kind === 'image' ? ' composer-attachment--image' : ''}${entry.status === 'failed' ? ' is-failed' : ''}`} title={entry.error || entry.warning || entry.name}>
         <button type="button" className="composer-attachment__preview" disabled={!entry.previewUrl || entry.status !== 'ready'} aria-label={`${zh ? '预览' : 'Preview'} ${entry.name}`} onClick={() => setPreview(entry)}>{entry.localPreview ? <img src={entry.localPreview} alt=""/> : <FileBadge name={entry.name}/>}<span><strong>{entry.name}</strong><small>{fileSize(entry.size)} · {statusLabel(entry)}{entry.warning ? ' ⚠' : ''}</small></span></button>

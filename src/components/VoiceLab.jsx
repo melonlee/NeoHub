@@ -147,8 +147,9 @@ function TaskCard({ task, zh, onPreview, onCancel, onOpenConversation }) {
   )
 }
 
-export default function VoiceLab({ language = 'zh', onClose, onTaskPending, closing = false, exitRequest = 0, locked = false }) {
+export default function VoiceLab({ brief = '', language = 'zh', onClose, onTaskPending, closing = false, exitRequest = 0, locked = false }) {
   const zh = language === 'zh'
+  const [excerpt, setExcerpt] = useState(brief)
   const [status, setStatus] = useState('off')
   const [muted, setMuted] = useState(false)
   const [userText, setUserText] = useState('')
@@ -209,6 +210,7 @@ export default function VoiceLab({ language = 'zh', onClose, onTaskPending, clos
     if (sessionRef.current) return
     setError(''); setUserText(''); setReplyText(''); setStatus('connecting')
     const session = createVoiceLabSession({
+      excerpt,
       // A new question starts with a clean slate; the previous answer leaves the screen.
       onState: next => { setStatus(next); if (next === 'listening') setReplyText('') },
       onReady: event => { conversationRef.current = { id: event.conversationId, used: false }; if (event.voice) setVoice(event.voice) },
@@ -235,7 +237,7 @@ export default function VoiceLab({ language = 'zh', onClose, onTaskPending, clos
       session.stop(); sessionRef.current = null; setStatus('off')
       setError(t(ERRORS[failure.code] || { zh: 'Build 没能打开，稍后再试。', en: 'Build could not start. Try again shortly.' }))
     }
-  }, [zh]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [zh, excerpt]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const toggleMic = useCallback(() => {
     if (!sessionRef.current) { start(); return }
@@ -308,6 +310,7 @@ export default function VoiceLab({ language = 'zh', onClose, onTaskPending, clos
             </p>
           )}
         </div>
+        {excerpt && <span className="voice-lab__quota" title={excerpt}>{zh ? '文件任务附带摘录' : 'File task excerpt'} · {excerpt.slice(0,28)} {status === 'off' && <button type="button" className="lab-link" onClick={() => setExcerpt('')}>{zh ? '移除' : 'Remove'}</button>}</span>}
         {error && <p className="voice-lab__error" role="alert">{error}</p>}
         {/* A phone-call control: one button dials and hangs up; mute sits beside it during a call. */}
         {locked ? (

@@ -47,17 +47,26 @@ export const libraryRef = ({ id, kind, source, title, name, size = null }) => ({
 
 // "Generate from these": the library opens a new chat with the items and a starting prompt.
 const DRAFT = 'neohub:library-draft'
-export function stashLibraryDraft({ prompt, items }) {
+// A group excerpt may come from a private exchange. Keep it in memory only.
+let groupDraft = null
+export function stashLibraryDraft({ prompt, items, groupName }) {
+  groupDraft = null
+  if (groupName) {
+    clearLibraryDraft()
+    groupDraft = { prompt, groupName, items: [] }
+    return
+  }
   try { sessionStorage.setItem(DRAFT, JSON.stringify({ prompt, items: items.slice(0, MAX_LIBRARY_REFERENCES).map(libraryRef) })) } catch { /* private mode: the chat opens without the draft */ }
 }
 // Read in a state initializer (which may run twice in development), cleared afterwards in an effect.
 export function readLibraryDraft() {
+  if (groupDraft) return groupDraft
   try {
     const value = JSON.parse(sessionStorage.getItem(DRAFT) || 'null')
     return value && Array.isArray(value.items) ? { prompt: typeof value.prompt === 'string' ? value.prompt : '', items: value.items.filter(item => typeof item?.id === 'string').map(libraryRef) } : null
   } catch { return null }
 }
-export function clearLibraryDraft() { try { sessionStorage.removeItem(DRAFT) } catch { /* nothing stored */ } }
+export function clearLibraryDraft() { groupDraft = null; try { sessionStorage.removeItem(DRAFT) } catch { /* nothing stored */ } }
 
 /**
  * Starting prompts for "generate from these items". `scope` names the day the

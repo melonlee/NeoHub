@@ -1,3 +1,4 @@
+import { SubmitWork } from './GroupWorkflows'
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeftIcon, CalendarIcon, ChatIcon, EditIcon, FileIcon, FolderIcon, ListIcon, PlusIcon, SearchIcon, TrashIcon } from '../icons'
 import SidebarMenuButton from './SidebarMenuButton'
@@ -44,7 +45,7 @@ function dayScope(key, zh) {
   return zh ? `${from.getMonth() + 1}月${from.getDate()}日的` : `${from.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} `
 }
 
-function ItemRow({ item, zh, checked, onToggle, onPreview, onOpenFolder, onOpenConversation, onUse, onChanged, onError }) {
+function ItemRow({ onSubmitWork, item, zh, checked, onToggle, onPreview, onOpenFolder, onOpenConversation, onUse, onChanged, onError }) {
   const [editing, setEditing] = useState(false), [title, setTitle] = useState(item.title), [confirming, setConfirming] = useState(false), [busy, setBusy] = useState(false)
   const inputRef = useRef(null)
   useEffect(() => { if (editing) { setTitle(item.title); inputRef.current?.focus(); inputRef.current?.select() } }, [editing, item.title])
@@ -89,6 +90,9 @@ function ItemRow({ item, zh, checked, onToggle, onPreview, onOpenFolder, onOpenC
       </p>}
     </div>
     <div className="library-item__actions">
+      {item.downloadUrl && !item.missing && /\.(md|markdown|jpe?g|png|webp)$/i.test(item.name || item.title) && <button type="button" title={zh ? '投稿到小组' : 'Submit to a group'} aria-label={(zh ? '投稿到小组 ' : 'Submit to a group ') + item.title} onClick={() => onSubmitWork(item)}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 16V3m-6 6 6-6 6 6M4 14v6h16v-6"/></svg>
+      </button>}
       <button type="button" onClick={() => onUse(item)} title={zh ? '在新对话中使用' : 'Use in a new chat'} aria-label={`${zh ? '在新对话中使用' : 'Use in a new chat'} ${item.title}`}><PlusIcon size={16} /></button>
       {item.conversationId && <button type="button" onClick={() => onOpenConversation(item.conversationId)} title={zh ? '打开来源对话' : 'Open its chat'} aria-label={`${zh ? '打开来源对话' : 'Open its chat'} ${item.title}`}><ChatIcon size={16} /></button>}
       {item.path && canRevealLocal() && <button type="button" onClick={() => revealLocalPath(item.path)} title={zh ? '在访达中显示' : 'Show in Finder'} aria-label={`${zh ? '在访达中显示' : 'Show in Finder'} ${item.title}`}><FolderIcon size={16} /></button>}
@@ -171,6 +175,7 @@ export default function LibraryView({ language = 'zh', isSidebarOpen = true, onT
   const [revision, setRevision] = useState(0)
   const [selected, setSelected] = useState(() => new Map())
   const [error, setError] = useState(''), [notice, setNotice] = useState('')
+  const [submission, setSubmission] = useState(null)
   const [preview, setPreview] = useState(null), [folder, setFolder] = useState(null), [adding, setAdding] = useState('')
   // Calendar
   const [month, setMonth] = useState(() => monthStart(new Date()))
@@ -258,7 +263,7 @@ export default function LibraryView({ language = 'zh', isSidebarOpen = true, onT
     } catch (cause) { setError(cause.message) } finally { setAdding('') }
   }
 
-  const rowProps = { zh, onToggle: toggle, onPreview: setPreview, onOpenFolder: setFolder, onOpenConversation, onUse: use, onChanged: changed, onError: setError }
+  const rowProps = { zh, onSubmitWork: setSubmission, onToggle: toggle, onPreview: setPreview, onOpenFolder: setFolder, onOpenConversation, onUse: use, onChanged: changed, onError: setError }
   const groups = useMemo(() => {
     const map = new Map()
     for (const item of (items || []).filter(item => !imagesOnly || isImageItem(item))) { const key = dayKey(item.createdAt); map.set(key, [...(map.get(key) || []), item]) }
@@ -361,6 +366,7 @@ export default function LibraryView({ language = 'zh', isSidebarOpen = true, onT
         <button type="button" className="library-generate__clear" onClick={() => setSelected(new Map())} aria-label={zh ? '清除选择' : 'Clear selection'}>×</button>
       </aside>}
 
+      {submission && <SubmitWork item={submission} zh={zh} onClose={() => setSubmission(null)} />}
       <FilePreview file={preview} onClose={() => setPreview(null)} language={language} className="file-preview-backdrop--library" />
       {folder && <FolderDialog key={folder.id} item={folder} zh={zh} openedId={preview?.id} onPreview={setPreview} onClose={() => setFolder(null)} onUse={item => { setFolder(null); use(item) }} />}
     </div>

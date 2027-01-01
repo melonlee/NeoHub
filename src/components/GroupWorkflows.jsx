@@ -1,0 +1,228 @@
+import React, { useState, useEffect } from 'react'
+import { CloseIcon } from '../icons'
+import { groupAction, listGroups, updateResource } from '../lib/groupsClient'
+import './lab-groups.css'
+
+export function Dialog({ title, zh, onClose, children, wide }) {
+  useEffect(() => {
+    const onKey = event => { if (event.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return <div className="lab-layer">
+    <button type="button" className="lab-layer__scrim" onClick={onClose} aria-label={zh ? '关闭' : 'Close'} tabIndex={-1} />
+    <div className={`lab-dialog${wide ? ' lab-dialog--wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+      <div className="lab-dialog__head"><h2>{title}</h2><button type="button" className="lab-x" onClick={onClose} aria-label={zh ? '关闭' : 'Close'}><CloseIcon size={18} /></button></div>
+      {children}
+    </div>
+  </div>
+}
+
+function useAction() {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const run = async fn => {
+    setError('')
+    setBusy(true)
+    try { await fn() } catch (e) { setError(e.message) } finally { setBusy(false) }
+  }
+  return { busy, run, notice: error ? <p role="alert" className="lab-groups__error">{error}</p> : null }
+}
+
+export function Handoff({ zh, group, source, onClose, onWork, pro }) {
+  const refs = (source.citations || []).map(s => '[' + s.n + '] ' + s.title).join('\n')
+  const [prompt, setPrompt] = useState(() => [group.name + ' · ' + (source.title || group.agentName), source.answer || source.body, refs].filter(Boolean).join('\n\n'))
+  const tooLong = prompt.length > 4000
+  return <Dialog title={zh ? '带到个人工作台' : 'Continue in your workspace'} zh={zh} onClose={onClose}>
+    <label className="lab-field"><span>{zh ? '确认要带走的摘录和来源' : 'Review the excerpt and sources'}</span>
+      <textarea rows={8} value={prompt} onChange={e => setPrompt(e.target.value)} />
+      <small>{zh ? '可自由删改。Chat 只创建草稿，Build 只在你发起文件任务时附加摘录。' : 'Edit before continuing. Chat opens a draft. Build includes this excerpt with file tasks only.'}</small>
+    </label>
+    <div className="group-actions">
+      <button className="lab-button lab-button--dark" disabled={!prompt.trim()} onClick={() => onWork(prompt, false, group.name)}>{zh ? '在 Chat 继续' : 'Continue in Chat'}</button>
+      {pro && <button className="lab-button" disabled={!prompt.trim() || tooLong} onClick={() => onWork(prompt, true)}>Build</button>}
+      {pro && tooLong && <small>{zh ? 'Build 摘录最多 4000 字' : 'Build accepts 4,000 characters'}</small>}
+    </div>
+  </Dialog>
+}
+
+export function NoteEditor({ resource, slug, zh, onSave }) {
+  const [editing, setEditing] = useState(false)
+  const [versions, setVersions] = useState(null)
+  const [title, setTitle] = useState(resource.title)
+  const [body, setBody] = useState(resource.body)
+  const { busy, run, notice } = useAction()
+  const save = () => run(async () => {
+    const result = await updateResource(slug, resource.id, { title, body, version: resource.version })
+    onSave({ ...resource, ...result.resource, body: body.trim(), passages: [] })
+    setEditing(false)
+    setVersions(null)
+  })
+  return <div className="group-flow">
+    {resource.editedAt && <small>{zh ? '上次修改' : 'Last edited'} · {resource.editor} · {new Date(resource.editedAt).toLocaleString()}</small>}
+    {editing && <><label className="lab-field"><span>{zh ? '标题' : 'Title'}</span><input maxLength={80} value={title} onChange={e => setTitle(e.target.value)} /></label>
+      <label className="lab-field"><span>{zh ? '正文' : 'Text'}</span><textarea rows={8} value={body} maxLength={20000} onChange={e => setBody(e.target.value)} /></label></>}
+    <div className="group-actions">
+      {editing && <button className="lab-button lab-button--dark" onClick={save} disabled={busy || !title.trim() || !body.trim()}>{zh ? '保存笔记' : 'Save note'}</button>}
+      <button className="lab-button" onClick={() => { setTitle(resource.title); setBody(resource.body); setEditing(!editing) }}>{editing ? (zh ? '取消' : 'Cancel') : (zh ? '编辑笔记' : 'Edit note')}</button>
+      <button className="lab-link" onClick={() => run(async () => setVersions(versions ? null : (await groupAction(slug,'history/' + resource.id)).versions))}>{zh ? '历史版本' : 'Version history'}</button>
+    </div>
+    {notice}
+    {versions && <small>{zh ? '最近 20 个旧版本' : 'Last 20 previous versions'}</small>}
+    {versions?.map((v,i) => <details key={i}><summary>{v.title} · {v.editor} · {new Date(v.at).toLocaleString()}</summary><pre>{v.body}</pre></details>)}
+  </div>
+}
+
+export function Digest({ zh, slug, onClose, jump, open }) {
+  const [data, setData] = useState(null)
+  const { busy, run, notice } = useAction()
+  const load = generate => run(async () => setData(await groupAction(slug, 'digest', { generate, en: !zh })))
+  useEffect(() => { load(false) }, [slug])
+  return <Dialog title={zh ? '小组简报' : 'Group digest'} zh={zh} onClose={onClose}>
+    {notice}
+    {data && <>
+      <p>{zh ? `自上次标记已读后，有 ${data.count} 条公开消息。生成简报会使用你的模型额度，不含私问。` : `${data.count} public messages since your last checkpoint. Generation uses your model allowance and excludes private questions.`}</p>
+      {data.more && <small>{zh ? '当前只显示最早 100 条，标记后可继续查看下一批。' : 'First 100 shown. Mark as read to see the next batch.'}</small>}
+      {['decision','question'].map(kind => data.items && <div className="group-flow" key={kind}>
+        <strong>{kind === 'decision' ? (zh ? '已决定' : 'Decisions') : (zh ? '待回答' : 'Open questions')}</strong>
+        {data.items.filter(i => i.kind === kind).map((v,i) => <button key={i} className="lab-link" onClick={() => jump(v.id)}>{v.text} ↗</button>)}
+        {!data.items.some(i => i.kind === kind) && <small>—</small>}
+      </div>)}
+      {data.resources.length > 0 && <div className="group-flow"><strong>{zh ? '新资料' : 'New resources'}</strong>
+        {data.resources.map(v => <button key={v.id} className="lab-link" onClick={() => open(v.id)}>{v.title} ↗</button>)}</div>}
+      <div className="group-actions">
+        {!data.items && data.count > 0 && <button className="lab-button lab-button--dark" disabled={busy} onClick={() => load(true)}>{busy ? '…' : zh ? '生成 AI 简报' : 'Generate AI digest'}</button>}
+        <button className="lab-button" disabled={busy} onClick={() => run(async () => { await groupAction(slug, 'digest', { mark:true, seq:data.seq, at:data.at }); onClose() })}>{zh ? '标记本批已读' : 'Mark batch as read'}</button>
+      </div>
+    </>}
+  </Dialog>
+}
+
+export function TemplateExport({ zh, slug, sections, user, onClose }) {
+  const [selected, setSelected] = useState([])
+  const { busy, run, notice } = useAction()
+  const notes = sections.flatMap(s => s.resources.filter(r => r.kind === 'note' && r.addedBy?.id === user.id && !r.submission && !r.excerpt))
+  function save() {
+    run(async () => {
+      const template = await groupAction(slug, 'template', { noteIds:selected })
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(template,null,2)], { type:'application/json' }))
+      a.download = slug + '.neohub.json'
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+      onClose()
+    })
+  }
+  return <Dialog title={zh ? '导出小组模板' : 'Export group template'} zh={zh} onClose={onClose}>
+    <p>{zh ? '包含小组介绍、助教说明和分组。只勾选有权分享的原创笔记。不会导出成员、聊天、链接或邀请码。' : 'Includes the description, assistant instructions and sections. Select only notes you can share. Members, chat, links and invites stay private.'}</p>
+    {notes.map(n => <label key={n.id}><input type="checkbox" checked={selected.includes(n.id)} onChange={e => setSelected(e.target.checked ? [...selected,n.id] : selected.filter(id => id !== n.id))} /> {n.title}</label>)}
+    {notice}<button className="lab-button lab-button--dark" disabled={busy} onClick={save}>{zh ? '下载模板' : 'Download template'}</button>
+  </Dialog>
+}
+
+export function TemplateImport({ zh, setForm, form }) {
+  const { run, notice } = useAction()
+  const read = file => run(async () => {
+    if (!file || file.size > 450000) throw new Error(zh ? '文件过大' : 'File too large')
+    const v = JSON.parse(await file.text())
+    if (v.format !== 'neohub.group/1' || !Array.isArray(v.sections) || !Array.isArray(v.tags) ||
+        ![v.name,v.description,v.field,v.agentName,v.agentInstructions,...v.tags].every(x => typeof x === 'string') ||
+        !v.sections.every(s => typeof s.title === 'string' && Array.isArray(s.notes) && s.notes.every(n => typeof n.title === 'string' && typeof n.body === 'string'))) {
+      throw new Error(zh ? '请选择有效的 NeoHub 模板。' : 'Choose a NeoHub template.')
+    }
+    setForm({ name:v.name, description:v.description, field:v.field, agentName:v.agentName, agentInstructions:v.agentInstructions,
+      tags:v.tags.join(', '), slug:'', visibility:'private', template:{ format:v.format, sections:v.sections } })
+  })
+  return <div className="group-flow">
+    <label className="lab-field"><span>{zh ? '从模板创建（可选）' : 'Start from a template (optional)'}</span><input type="file" accept=".json" onChange={e => { if (e.target.files[0]) read(e.target.files[0]); e.target.value='' }} /></label>
+    {notice}
+    {form.template && <><strong>{zh ? '检查助教说明和即将导入的笔记' : 'Check instructions and notes before submitting'}</strong>
+      {form.template.sections.map((s,i) => <details key={i}><summary>{s.title} ({s.notes.length})</summary>
+        {s.notes.map((n,j) => <div key={j}><b>{n.title}</b><pre>{n.body}</pre></div>)}</details>)}
+      <button type="button" className="lab-link" onClick={() => setForm({ ...form, template:undefined })}>{zh ? '不导入分组与笔记' : 'Skip sections and notes'}</button></>}
+  </div>
+}
+
+async function prepareCopy(item, zh) {
+  const image = /\.(png|jpe?g|webp)$/i.test(item.name || item.title)
+  const max = image ? 3 * 1024 * 1024 : 80000
+  const tooLarge = () => new Error(zh ? '图片上限 3 MB，Markdown 上限 2 万字。' : 'Limit: 3 MB per image or 20,000 characters per note.')
+  if (item.size > max) throw tooLarge()
+  const r = await fetch(item.downloadUrl, { credentials: 'same-origin' })
+  if (!r.ok) throw new Error(zh ? '作品读取失败。' : 'Could not read file.')
+  const blob = await r.blob()
+  if (blob.size > max) throw tooLarge()
+  if (!image) {
+    const body = await blob.text()
+    if (body.length > 20000) throw tooLarge()
+    return { body }
+  }
+  const type = /\.png$/i.test(item.name) ? 'image/png' : /\.webp$/i.test(item.name) ? 'image/webp' : 'image/jpeg'
+  const data = await new Promise((resolve,reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(blob.slice(0,blob.size,type))
+  })
+  return { image:data }
+}
+
+export function SubmitWork({ item, zh, onClose }) {
+  const [copy, setCopy] = useState(null)
+  const [groups, setGroups] = useState([])
+  const [slug, setSlug] = useState('')
+  const [title, setTitle] = useState(item.title.slice(0,80))
+  const [sent, setSent] = useState(false)
+  const { busy, run, notice } = useAction()
+  useEffect(() => {
+    run(async () => {
+      const [list, material] = await Promise.all([listGroups(), prepareCopy(item,zh)])
+      setGroups(list.mine.filter(g => g.status === 'active'))
+      setCopy(material)
+    })
+  }, [item.id])
+  return <Dialog title={zh ? '投稿到小组' : 'Submit to a group'} zh={zh} onClose={onClose}>
+    {notice}
+    {sent ? <p role="status">{zh ? '副本已提交，等待小组管理员审核。' : 'Copy submitted for review.'}</p>
+      : copy && <>
+        <label className="lab-field"><span>{zh ? '选择小组' : 'Choose a group'}</span>
+          <select value={slug} onChange={e => setSlug(e.target.value)}>
+            <option value="">{groups.length ? '—' : zh ? '请先加入小组' : 'Join a group first'}</option>
+            {groups.map(g => <option key={g.slug} value={g.slug}>{g.name} · {zh ? (g.visibility === 'public' ? '公开' : '私密') : g.visibility}</option>)}
+          </select>
+        </label>
+        <label className="lab-field"><span>{zh ? '作品标题' : 'Title'}</span><input maxLength={80} value={title} onChange={e => setTitle(e.target.value)} /></label>
+        <div className="group-flow">{copy.image ? <img src={copy.image} alt={title} /> : <pre>{copy.body}</pre>}</div>
+        <small>{zh ? '只提交这份文件副本及署名，审核后进入资料架。公开小组可供访客预览，请检查内容和图片元数据。' : 'Only this file copy and your credit are submitted. Approved work may be visible to visitors in public groups. Review its contents and metadata.'}</small>
+        <button className="lab-button lab-button--dark" disabled={!slug || !title.trim() || busy} onClick={() => run(async () => {
+          await groupAction(slug,'submissions',{ ...copy,title })
+          setSent(true)
+        })}>{zh ? '确认投稿' : 'Submit copy'}</button>
+      </>}
+  </Dialog>
+}
+
+export function ReviewWorks({ slug, zh, onClose }) {
+  const [items, setItems] = useState(null)
+  const [item, setItem] = useState(null)
+  const { busy, run, notice } = useAction()
+  useEffect(() => { run(async () => setItems((await groupAction(slug,'submissions')).items)) }, [slug])
+  const review = action => run(async () => {
+    await groupAction(slug,'submissions/' + item.id, { action })
+    setItems(items.filter(v => v.id !== item.id))
+    setItem(null)
+  })
+  return <Dialog title={zh ? '审核投稿' : 'Review submissions'} zh={zh} onClose={onClose}>
+    {notice}
+    {items?.length === 0 && <p>{zh ? '没有待审核的投稿。' : 'No pending submissions.'}</p>}
+    {items?.map(i => <button key={i.id} className="lab-link" disabled={busy} onClick={() => run(async () => setItem((await groupAction(slug,'submissions/' + i.id)).item))}>{i.title} · {i.author}</button>)}
+    {item && <div className="group-flow">
+      <strong>{item.title}</strong>
+      {item.image ? <img src={item.image} alt={item.title} /> : <pre>{item.body}</pre>}
+      <div className="group-actions">
+        <button className="lab-button lab-button--dark" disabled={busy} onClick={() => review('approve')}>{zh ? '收进资料架' : 'Add to shelf'}</button>
+        <button className="lab-button" disabled={busy} onClick={() => review('reject')}>{zh ? '退回并删除副本' : 'Reject and discard copy'}</button>
+      </div>
+    </div>}
+  </Dialog>
+}

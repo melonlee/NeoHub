@@ -254,6 +254,30 @@ const MIGRATIONS = [
       CREATE INDEX users_registered_created ON users(created_at DESC, id DESC) WHERE email IS NOT NULL;
     `)
   }, { withoutForeignKeys: true }],
+  ['neohub-group-workflows-v1', db => {
+    db.exec(`
+      CREATE TABLE lab_note_history (
+        resource_id TEXT NOT NULL REFERENCES lab_group_resources(id) ON DELETE CASCADE,
+        version TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, editor_id TEXT NOT NULL,
+        saved_at TEXT NOT NULL, PRIMARY KEY(resource_id, version)
+      );
+      CREATE TABLE lab_submissions (
+        id TEXT PRIMARY KEY, group_id TEXT NOT NULL REFERENCES lab_groups(id) ON DELETE CASCADE,
+        author_id TEXT NOT NULL REFERENCES users(id), title TEXT NOT NULL, body TEXT NOT NULL,
+        image TEXT, created_at TEXT NOT NULL
+      );
+      CREATE INDEX lab_submissions_queue ON lab_submissions(group_id, created_at);
+      CREATE TABLE lab_group_art (
+        resource_id TEXT PRIMARY KEY REFERENCES lab_group_resources(id) ON DELETE CASCADE,
+        image TEXT NOT NULL
+      );
+      CREATE TABLE lab_read_positions (
+        group_id TEXT NOT NULL, user_id TEXT NOT NULL, seq INTEGER NOT NULL, at TEXT NOT NULL,
+        PRIMARY KEY(group_id,user_id),
+        FOREIGN KEY(group_id,user_id) REFERENCES lab_group_members(group_id,user_id) ON DELETE CASCADE
+      );
+    `)
+  }],
 ]
 
 function migrate(db) {

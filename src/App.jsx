@@ -48,7 +48,7 @@ function ViewPlaceholder({ view, ...props }) {
     return <NewChatView {...props} />
   }
   if (view === 'library') return <LibraryView {...props} />
-  if (view === 'groups') return <LabGroups language={props.language} user={props.user} onLogin={props.onLogin} isSidebarOpen={props.isSidebarOpen} onToggleSidebar={props.onToggleSidebar} />
+  if (view === 'groups') return <LabGroups onWork={props.onGroupWork} language={props.language} user={props.user} onLogin={props.onLogin} isSidebarOpen={props.isSidebarOpen} onToggleSidebar={props.onToggleSidebar} />
   if (view === 'admin') return <AdminUsersView {...props} />
   return <SignUpView mode={view} {...props} />
 }
@@ -109,6 +109,8 @@ export function AppShell() {
     typeof window === 'undefined' || !window.matchMedia('(max-width: 900px)').matches
   ))
   // Lab mode overlay: 'closed' | 'open' | 'closing' (the exit transition is still playing).
+  const [demo, setDemo] = useState(false)
+  const [groupBrief, setGroupBrief] = useState('')
   const [labPhase, setLabPhase] = useState('closed')
   const [labExitRequest, setLabExitRequest] = useState(0)
   const isLabOpen = labPhase !== 'closed'
@@ -170,9 +172,10 @@ export function AppShell() {
     const controller = new AbortController()
     setAuthLoading(true)
     setAuthError('')
-    getCurrentUser({ signal: controller.signal }).then(({ user: currentUser }) => {
+    getCurrentUser({ signal: controller.signal }).then(({ user: currentUser, demo: isDemo }) => {
       if (controller.signal.aborted) return
       clearAccountState()
+      setDemo(Boolean(isDemo))
       setUser(currentUser || null)
     }).catch(error => {
       if (!controller.signal.aborted) setAuthError(error.message)
@@ -401,7 +404,8 @@ export function AppShell() {
   }, [conversationRecords, isMobile, navigateWorkspace])
 
   // Leaving lab mode lands in the voice conversation, if anything was said or made.
-  const handleOpenLab = useCallback(() => {
+  const handleOpenLab = useCallback((brief = '') => {
+    setGroupBrief(typeof brief === 'string' ? brief : '')
     if (view !== 'new' && view !== 'chat') navigateWorkspace('new', NEW_CHAT_ID)
     setLabPhase('open')
     // Every Build entry stops showing its "not tried yet" dot from here on.
@@ -411,6 +415,7 @@ export function AppShell() {
 
   const handleCloseLab = useCallback((conversationId) => {
     // Keep the overlay mounted while the reverse transition plays.
+    setGroupBrief('')
     setLabPhase('closing')
     window.setTimeout(() => setLabPhase(phase => (phase === 'closing' ? 'closed' : phase)), 620)
     if (!conversationId) return
@@ -490,8 +495,8 @@ export function AppShell() {
     if (isMobile) setIsSidebarOpen(false)
   }, [isMobile, navigateWorkspace])
   // From the library: a fresh chat holding the chosen items and a starting prompt.
-  const handleGenerateFromLibrary = useCallback(({ items, prompt }) => {
-    stashLibraryDraft({ items, prompt })
+  const handleGenerateFromLibrary = useCallback(({ items, prompt, groupName }) => {
+    stashLibraryDraft({ items, prompt, groupName })
     setNewChatRevision((revision) => revision + 1)
     setMessagesByConversation((current) => ({ ...current, [NEW_CHAT_ID]: [] }))
     window.history.pushState({}, '', '/new?library=1')
@@ -773,6 +778,11 @@ export function AppShell() {
     onOpenLibrary: handleOpenLibrary,
     onOpenGroups: handleOpenGroups,
     onGenerateFromLibrary: handleGenerateFromLibrary,
+    onGroupWork: (prompt, build, groupName) => {
+      if (build) handleOpenLab(prompt)
+      else handleGenerateFromLibrary({ items: [], prompt, groupName })
+      if (isMobile) setIsSidebarOpen(false)
+    },
     // A library item's conversation may not be in the loaded page of the sidebar list.
     onOpenConversation: (id) => { navigateWorkspace('chat', id); if (isMobile) setIsSidebarOpen(false) },
     onOpenLab: handleOpenLab,
@@ -808,6 +818,7 @@ export function AppShell() {
   if ((!user && !isAuthView) || (user && isAuthView) || (view === 'admin' && !isStaff(user?.role))) return <div className="account-loading" role="status">{language === 'zh' ? '正在跳转…' : 'Redirecting…'}</div>
   return (
     <main className={`app-shell app-shell--${view} ${labPhase === 'open' && buildViews ? 'app-shell--lab' : ''} ${isMobile && isSidebarOpen ? 'app-shell--sidebar-open' : ''}`} data-view={view} data-mobile={isMobile ? 'true' : 'false'}>
+      {demo && <div className="demo-badge">{language === 'zh' ? '本机演示 · 预设回复和图片' : 'Local demo · Scripted replies and images'}</div>}
       <a href="#chat-content" className="skip-to-chat">{t('chat.skip')}</a>
       {isMobile && isSidebarOpen && !isAuthView && <button type="button" className="sidebar-backdrop" onClick={handleCloseSidebar} aria-label={t('nav.closeList')} />}
       {/* The console brings its own left column, so the whole sidebar is swapped
@@ -817,7 +828,7 @@ export function AppShell() {
         : <Sidebar {...sharedProps} isMobile={isMobile} onCloseSidebar={handleCloseSidebar} />)}
       <section ref={contentRef} id="chat-content" tabIndex={-1} className="app-shell__content">
         <Suspense fallback={<div className="account-loading" role="status">{language === 'zh' ? '正在加载…' : 'Loading…'}</div>}><ViewPlaceholder key={view === 'new' ? `new-${newChatRevision}` : ['library', 'admin', 'groups'].includes(view) ? view : `${view}-${activeConversation}`} {...sharedProps} /></Suspense>
-        {isLabOpen && user && (view === 'new' || view === 'chat') && <Suspense fallback={null}><VoiceLab language={language} onClose={handleCloseLab} onTaskPending={task => setPendingLabTasks(list => [...list.filter(item => item.runId !== task.runId), task])} closing={labPhase === 'closing'} exitRequest={labExitRequest} locked={buildLocked(user)} /></Suspense>}
+        {isLabOpen && user && (view === 'new' || view === 'chat') && <Suspense fallback={null}><VoiceLab key={user.id} brief={groupBrief} language={language} onClose={handleCloseLab} onTaskPending={task => setPendingLabTasks(list => [...list.filter(item => item.runId !== task.runId), task])} closing={labPhase === 'closing'} exitRequest={labExitRequest} locked={buildLocked(user)} /></Suspense>}
         {/* A light leak sweeping the whole content area; re-keyed so it plays on entry and on exit. */}
         {labNotice && (
           <aside className={`lab-notice is-${labNotice.status}`} role="status">

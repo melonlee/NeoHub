@@ -1,0 +1,27 @@
+{
+  "format": "neohub.group/1",
+  "name": "星光画廊",
+  "description": "一起策划一场线上画展。",
+  "field": "making",
+  "tags": [
+    "绘画",
+    "Gallery"
+  ],
+  "agentName": "Nova",
+  "agentInstructions": "优先查阅参展指南，用提问者的语言回答。缺少规则时请提醒向策展人确认。",
+  "sections": [
+    {
+      "title": "参展规则",
+      "notes": [
+        {
+          "title": "参展指南",
+          "body": "提交一件有权展示的原创作品、署名和一句故事。允许使用笔名。点击星星后先展示画作，再展示署名和故事。"
+        }
+      ]
+    },
+    {
+      "title": "本期作品",
+      "notes": []
+    }
+  ]
+}

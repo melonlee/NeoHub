@@ -28,7 +28,10 @@ export const deleteMessage = (slug, id) => apiJson(`${base(slug)}/messages/${enc
 export const collectMessage = (slug, id) => apiJson(`${base(slug)}/messages/${encodeURIComponent(id)}/collect`, send('POST'))
 export const shareExchange = (slug, pairId) => apiJson(`${base(slug)}/shares/${encodeURIComponent(pairId)}`, send('POST'))
 export const getShelf = (slug, { signal } = {}) => apiJson(`${base(slug)}/resources`, { signal, notifyUnauthorized: false })
-export const getResource = (slug, id, { signal } = {}) => apiJson(`${base(slug)}/resources/${encodeURIComponent(id)}`, { signal, notifyUnauthorized: false })
+export const getResource = (slug, id, { signal, chunks = [] } = {}) => {
+  const query = new URLSearchParams(chunks.map(n => ['chunk', String(n)]))
+  return apiJson(`${base(slug)}/resources/${encodeURIComponent(id)}${chunks.length ? '?' + query : ''}`, { signal, notifyUnauthorized: false })
+}
 export const addResource = (slug, input) => apiJson(`${base(slug)}/resources`, send('POST', input))
 export const updateResource = (slug, id, input) => apiJson(`${base(slug)}/resources/${encodeURIComponent(id)}`, send('PATCH', input))
 export const removeResource = (slug, id) => apiJson(`${base(slug)}/resources/${encodeURIComponent(id)}`, { method: 'DELETE' })
@@ -103,4 +106,8 @@ export function takeReturnPath() {
 export function groupError(error, language) {
   const text = localizedErrorMessage(error, language === 'en' ? 'en' : 'zh')
   return text || (language === 'en' ? 'That did not go through. Try again in a moment.' : '没有成功，请稍后再试。')
+}
+
+export function groupAction(slug, path, input) {
+  return apiJson(base(slug) + '/' + path, input === undefined ? {} : send('POST', input))
 }

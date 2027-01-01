@@ -217,3 +217,15 @@ test('the voice socket refuses anonymous, duplicate, free-plan and unconfigured 
   const bare = await fixture(t, { apiKey: '' })
   assert.equal(await refusal(bare.connect()), 503)
 })
+
+test('Build attaches a reviewed group excerpt to file tasks only', async t => {
+  const fx = await fixture(t, { script: TASK_TURN })
+  const { socket, events, opened } = fx.session()
+  await opened
+  socket.send(JSON.stringify({ type: 'task.excerpt', text: 'private gallery guideline' }))
+  await until(() => events.some(e => e.type === 'task.done'), 10000)
+  assert.match(events.find(e => e.type === 'task.started').prompt, /private gallery guideline/)
+  assert.doesNotMatch(JSON.stringify(fx.upstream.seen.creates), /private gallery guideline/)
+  assert.doesNotMatch(JSON.stringify(fx.upstream.seen.events), /private gallery guideline/)
+  socket.close()
+})

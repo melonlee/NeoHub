@@ -14,7 +14,11 @@
     "build": "vite build",
     "preview": "vite preview",
     "desktop": "electron desktop/main.mjs",
-    "desktop:build": "node scripts/build-desktop.mjs"
+    "desktop:build": "node scripts/build-desktop.mjs",
+    "admin:init": "node scripts/bootstrap-admin.mjs",
+    "demo": "npm run build && node scripts/demo.mjs",
+    "test:runtime": "node --test tests/runtime-contract.test.mjs",
+    "test:demo": "npm run build && node scripts/check-demo.mjs"
   },
   "engines": {
     "node": ">=20.12"

@@ -1,8 +1,9 @@
+import { Dialog, Digest, Handoff, NoteEditor, ReviewWorks, TemplateExport } from './GroupWorkflows'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CloseIcon, CopyIcon, OpenExternalIcon, PlusIcon, TrashIcon } from '../icons'
 import { Topbar } from './LabGroups'
 import {
-  FIELD_LABELS, addResource, addSection, collectMessage, deleteMessage, getGroup, getResource, getShelf, groupError, installGroupSkill,
+  FIELD_LABELS, groupAction, addResource, addSection, collectMessage, deleteMessage, getGroup, getResource, getShelf, groupError, installGroupSkill,
   joinGroup, leaveGroup, olderMessages, removeMember, removeResource, removeSection, resetInvite, sendMessage, setMemberRole,
   shareExchange, subscribeGroup, updateGroup, updateResource, updateSection,
 } from '../lib/groupsClient'
@@ -30,7 +31,7 @@ const MEMBERS = ['owner', 'admin', 'member']
 const initials = name => { const value = String(name || '?').trim(); const latin = value.match(/[A-Za-z]+$/); return latin ? latin[0][0].toUpperCase() : [...value].at(-1) }
 const tone = id => [...String(id || '')].reduce((sum, char) => sum + char.codePointAt(0), 0) % 6 + 1
 function Avatar({ id, name, small }) { return <span className={`lab-avatar lab-avatar--${tone(id)}${small ? ' lab-avatar--sm' : ''}`} aria-hidden="true">{initials(name)}</span> }
-function AgentAvatar({ small }) { return <span className={`lab-avatar lab-avatar--agent${small ? ' lab-avatar--sm' : ''}`} aria-hidden="true"><img src="/brand/neo.svg" alt="" /></span> }
+function AgentAvatar({ small }) { return <span className={`lab-avatar lab-avatar--agent${small ? ' lab-avatar--sm' : ''}`} aria-hidden="true"><img src="/brand/captain.png" alt="" /></span> }
 
 const dayKey = iso => new Date(iso).toDateString()
 function dayLabel(iso, zh) {
@@ -80,7 +81,7 @@ function Body({ text, ...inline }) {
     : React.createElement(block.type, { key: index }, block.items.map((item, itemIndex) => <li key={itemIndex}><Inline text={item} {...inline} /></li>))))
 }
 
-export default function LabGroupRoom({ slug, invite, language, zh, user, workspace, navigate, onLogin, isSidebarOpen, onToggleSidebar }) {
+export default function LabGroupRoom({ onWork, slug, invite, language, zh, user, workspace, navigate, onLogin, isSidebarOpen, onToggleSidebar }) {
   const [data, setData] = useState(null)
   const [messages, setMessages] = useState([])
   const [hasMore, setHasMore] = useState(false)
@@ -91,6 +92,8 @@ export default function LabGroupRoom({ slug, invite, language, zh, user, workspa
   const [privateMode, setPrivateMode] = useState(false)
   const [replyTo, setReplyTo] = useState(null)
   const [mention, setMention] = useState(null)
+  const [excerpt, setExcerpt] = useState(null)
+  const [historic, setHistoric] = useState(false)
   const [drawer, setDrawer] = useState(null)
   const [modal, setModal] = useState(null)
   const [toast, setToast] = useState('')
@@ -113,7 +116,11 @@ export default function LabGroupRoom({ slug, invite, language, zh, user, workspa
   const upsert = useCallback(message => {
     if (message.rev) cursor.current = Math.max(cursor.current, message.rev)
     if (message.deleted) { setMessages(list => list.filter(item => item.id !== message.id)); return }
-    setMessages(list => [...list.filter(item => item.id !== message.id), message].sort((a, b) => a.seq - b.seq))
+    // An instant reply can arrive via SSE before the POST's streaming stub.
+    setMessages(list => {
+      if (list.some(item => item.id === message.id && item.rev >= message.rev)) return list
+      return [...list.filter(item => item.id !== message.id), message].sort((a, b) => a.seq - b.seq)
+    })
     if (message.status !== 'streaming') setProgress(current => { if (!(message.id in current)) return current; const next = { ...current }; delete next[message.id]; return next })
   }, [])
 
@@ -188,6 +195,19 @@ export default function LabGroupRoom({ slug, invite, language, zh, user, workspa
     }
   }, [language, showToast])
 
+  const jump = async id => {
+    setDrawer(null)
+    setModal(null)
+    const result = await run(() => groupAction(slug, 'context/' + encodeURIComponent(id)))
+    if (!result) return
+    stick.current = false
+    setPane('chat')
+    setMessages(result.messages)
+    setHasMore(result.hasMore)
+    setHistoric(true)
+    setFlash(id)
+  }
+  const take = source => { setDrawer(null); setExcerpt(source) }
   const openCitation = source => { setDrawer({ id: source.resourceId, cite: source }); }
   const join = () => run(async () => { await joinGroup(slug, invite); await load() }, zh ? '已加入小组' : 'You joined the group')
 
@@ -336,6 +356,7 @@ export default function LabGroupRoom({ slug, invite, language, zh, user, workspa
                     </div>
                   ) : <div className="lab-sources"><span className="lab-sources__label">{zh ? '资料架里没有找到依据，这条回答来自通用知识。' : 'Nothing on the shelf matched; this answer is general knowledge.'}</span></div>}
                   <div className="lab-answer__foot"><span>{message.citations.length ? (zh ? '基于资料架回答' : 'Grounded in the shelf') : (zh ? '通用知识回答' : 'General knowledge')}</span>{message.totalTokens ? <span>{zh ? `消耗提问者 ${message.totalTokens.toLocaleString('en-US')} tokens` : `${message.totalTokens.toLocaleString('en-US')} tokens from the asker`}</span> : null}</div>
+                  {onWork && user && <button className="lab-link lab-handoff" onClick={() => take(message)}>{zh ? '带到工作台 →' : 'Continue in workspace →'}</button>}
                 </>
               )}
             </div>
@@ -434,7 +455,12 @@ export default function LabGroupRoom({ slug, invite, language, zh, user, workspa
               {members.slice(0, 4).map(member => <Avatar key={member.id} id={member.id} name={member.name} small />)}
               <span>{zh ? `${group.members} 位成员` : `${group.members} members`}</span>
             </button>
-            <div className="lab-room-head__actions">{actions}</div>
+            <div className="lab-room-head__actions">
+              {canTalk && <button className="lab-button" onClick={() => setModal('digest')}>{zh ? '小组简报' : 'Digest'}</button>}
+              {canTalk && manager && <button className="lab-button" onClick={() => setModal('review')}>{zh ? '投稿' : 'Submissions'}</button>}
+              {role === 'owner' && <button className="lab-button" onClick={() => setModal('template')}>{zh ? '导出模板' : 'Export template'}</button>}
+              {actions}
+            </div>
           </div>
         </div>
         {notice && <p className="lab-notice">{notice}{group.status === 'rejected' && role === 'owner' && <button type="button" className="lab-link" onClick={() => navigate(`/groups/new?resubmit=${encodeURIComponent(group.slug)}`)}>{zh ? '修改后重新提交' : 'Edit and resubmit'}</button>}</p>}
@@ -465,10 +491,20 @@ export default function LabGroupRoom({ slug, invite, language, zh, user, workspa
               )
             })}
           </div>
+          {historic && <button className="lab-link" onClick={async () => {
+            stick.current = true
+            await run(load)
+            setHistoric(false)
+            if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight
+          }}>{zh ? '回到最新消息 ↓' : 'Back to latest ↓'}</button>}
           {composer}
         </section>
       </div>
-      {drawer && <ResourceDrawer key={drawer.id} slug={slug} drawer={drawer} group={group} data={data} zh={zh} language={language} canEdit={canEditShelf} onClose={() => setDrawer(null)} onLogin={onLogin} onJump={id => { setDrawer(null); setPane('chat'); setFlash(id) }} onCite={source => setDrawer({ id: source.resourceId, cite: source })} run={run} names={names} />}
+      {excerpt && <Handoff zh={zh} group={group} source={excerpt} onClose={() => setExcerpt(null)} pro={user.plan === 'pro'} onWork={onWork} />}
+      {modal === 'digest' && <Digest zh={zh} slug={slug} onClose={() => setModal(null)} jump={jump} open={id => { setModal(null); setDrawer({ id }) }} />}
+      {modal === 'review' && <ReviewWorks zh={zh} slug={slug} onClose={() => setModal(null)} />}
+      {modal === 'template' && <TemplateExport zh={zh} slug={slug} user={user} sections={data.sections} onClose={() => setModal(null)} />}
+      {drawer && <ResourceDrawer onTake={user && onWork ? take : null} key={drawer.id + (drawer.cite?.version || '')} slug={slug} drawer={drawer} group={group} data={data} zh={zh} language={language} canEdit={canEditShelf} onClose={() => setDrawer(null)} onLogin={onLogin} onJump={jump} onCite={source => setDrawer({ id: source.resourceId, cite: source })} run={run} names={names} />}
       {modal === 'add' && <AddResource slug={slug} sections={data.sections} group={group} zh={zh} language={language} onClose={() => setModal(null)} onAdded={() => { setModal(null); setPane('shelf'); showToast(zh ? '已添加到资料架' : 'Added to the shelf') }} />}
       {modal === 'settings' && <GroupSettings slug={slug} group={group} zh={zh} language={language} onClose={() => setModal(null)} onSaved={next => { setData(current => ({ ...current, group: { ...current.group, ...next } })); setModal(null); showToast(zh ? '已保存，立即生效' : 'Saved') }} />}
       {modal === 'invite' && <InviteDialog slug={slug} group={group} zh={zh} onClose={() => setModal(null)} run={run} onToken={inviteToken => setData(current => ({ ...current, group: { ...current.group, inviteToken } }))} showToast={showToast} />}
@@ -520,33 +556,16 @@ function NewSection({ zh, onAdd }) {
   )
 }
 
-function Dialog({ title, zh, onClose, children, wide }) {
-  useEffect(() => {
-    const onKey = event => { if (event.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-  return (
-    <div className="lab-layer">
-      <button type="button" className="lab-layer__scrim" onClick={onClose} aria-label={zh ? '关闭' : 'Close'} tabIndex={-1} />
-      <div className={`lab-dialog${wide ? ' lab-dialog--wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
-        <div className="lab-dialog__head"><h2>{title}</h2><button type="button" className="lab-x" onClick={onClose} aria-label={zh ? '关闭' : 'Close'}><CloseIcon size={18} /></button></div>
-        {children}
-      </div>
-    </div>
-  )
-}
-
-function ResourceDrawer({ slug, drawer, group, data, zh, language, canEdit, onClose, onLogin, onJump, onCite, run, names }) {
+function ResourceDrawer({ onTake, slug, drawer, group, data, zh, language, canEdit, onClose, onLogin, onJump, onCite, run, names }) {
   const [state, setState] = useState({ loading: true, resource: null, error: null })
   const [installed, setInstalled] = useState(false)
   useEffect(() => {
     const controller = new AbortController()
-    getResource(slug, drawer.id, { signal: controller.signal })
+    getResource(slug, drawer.id, { signal: controller.signal, chunks: drawer.cite?.chunks })
       .then(result => { if (!controller.signal.aborted) setState({ loading: false, resource: result.resource, error: null }) })
       .catch(error => { if (!controller.signal.aborted) setState({ loading: false, resource: null, error }) })
     return () => controller.abort()
-  }, [slug, drawer.id])
+  }, [slug, drawer.id, drawer.cite])
   useEffect(() => {
     const onKey = event => { if (event.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
@@ -596,7 +615,13 @@ function ResourceDrawer({ slug, drawer, group, data, zh, language, canEdit, onCl
         </div>
         <div className="lab-drawer__body">
           {drawer.cite && resource && <div className="lab-drawer__cite"><Icon name="save" size={14} />{zh ? `${group.agentName}在回答里引用了这份资料（依据 ${drawer.cite.n}）` : `${group.agentName} quoted this as source ${drawer.cite.n}`}</div>}
+          {drawer.cite?.version && resource && (drawer.cite.version !== resource.version
+            ? <p className="lab-notice">{zh ? '资料已更新，当前版本可能与当时的依据不同。' : 'This source has changed since the answer.'}</p>
+            : resource.passages?.map((part, i) => <div key={i} className="group-passage"><mark>{part}</mark></div>))}
+          {resource?.image && <img className="group-art" src={resource.image} alt={resource.title} />}
           {body}
+          {canEdit && resource?.kind === 'note' && <NoteEditor resource={resource} slug={slug} zh={zh} onSave={next => setState(current => ({ ...current, resource:next }))} />}
+          {onTake && resource && ['qa','note'].includes(resource.kind) && <button className="lab-link" onClick={() => onTake(resource)}>{zh ? '带到工作台 →' : 'Continue in workspace →'}</button>}
         </div>
         {resource && (
           <div className="lab-drawer__foot">

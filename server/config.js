@@ -67,7 +67,8 @@ export function loadConfig({ root = PROJECT_ROOT, env = process.env } = {}) {
       // Anonymous sessions create a stored identity, so a public deployment
       // requires an account unless it is explicitly opted back in.
       allowGuests: values.FANTASY_ALLOW_GUESTS ? values.FANTASY_ALLOW_GUESTS === '1' : !publicUrl,
-      adminEmails: String(values.FANTASY_ADMIN_EMAILS || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean),
+      // Reserve old operator addresses but never grant a role on email alone.
+      reservedEmails: String(values.FANTASY_ADMIN_EMAILS || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean),
     },
     dataDir: resolve(root, values.FANTASY_DATA_DIR || '.neohub'),
     model: {

@@ -1,3 +1,4 @@
+import { TemplateImport } from './GroupWorkflows'
 import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import SidebarMenuButton from './SidebarMenuButton'
 import { PlusIcon } from '../icons'
@@ -31,7 +32,7 @@ export function Topbar({ zh, isSidebarOpen, onToggleSidebar, children }) {
 }
 
 /** Interest groups: the corridor of groups, the application form and each group's room. */
-export default function LabGroups({ language = 'zh', user = null, mode = 'workspace', onLogin, isSidebarOpen, onToggleSidebar }) {
+export default function LabGroups({ onWork, language = 'zh', user = null, mode = 'workspace', onLogin, isSidebarOpen, onToggleSidebar }) {
   const zh = language !== 'en'
   const workspace = mode === 'workspace'
   const [route, setRoute] = useState(() => readGroupsRoute())
@@ -51,7 +52,7 @@ export default function LabGroups({ language = 'zh', user = null, mode = 'worksp
     rememberReturnPath(window.location.pathname + window.location.search)
     onLogin?.()
   }, [onLogin])
-  const common = { language, zh, user, workspace, navigate, onLogin: signIn, isSidebarOpen, onToggleSidebar }
+  const common = { onWork, language, zh, user, workspace, navigate, onLogin: signIn, isSidebarOpen, onToggleSidebar }
   if (route.page === 'group') {
     return (
       <Suspense fallback={<div className="lab-groups__status" role="status">{zh ? '正在打开教室…' : 'Opening the room…'}</div>}>
@@ -297,10 +298,11 @@ function GroupApply({ zh, language, user, navigate, resubmit, isSidebarOpen, onT
       </Topbar>
       <div className="lab-groups__scroll">
         <form className="lab-apply" onSubmit={submit} noValidate>
-          <h1>{resubmit ? (zh ? '修改后重新提交' : 'Edit and resubmit') : (zh ? '申请创建兴趣小组' : 'Apply to start a interest group')}</h1>
+          <h1>{resubmit ? (zh ? '修改后重新提交' : 'Edit and resubmit') : (zh ? '申请创建兴趣小组' : 'Apply to start an interest group')}</h1>
           <p className="lab-apply__lede">{zh ? 'Pro 用户可以申请。管理员审核通过后小组上线，结果会出现在「我加入的」里。' : 'Pro members can apply. Once an admin approves it, the group opens and the result shows under Mine.'}</p>
           {!canApply && <p className="lab-notice">{zh ? '只有 Pro 用户可以申请创建小组。' : 'Only Pro members can start a group.'}</p>}
           {failure && <p className="lab-groups__error" id="lab-apply-error" role="alert">{failure.message}</p>}
+          {!resubmit && canApply && <TemplateImport zh={zh} form={form} setForm={setForm} />}
           <fieldset className="lab-apply__fields" disabled={busy || loading || !canApply}>
             <label className="lab-field"><span>{zh ? '小组名称' : 'Name'}</span><input value={form.name} onChange={set('name')} maxLength={20} required {...invalid('name')} /></label>
             <label className="lab-field"><span>{zh ? '链接' : 'Link'}</span>

@@ -1,0 +1,27 @@
+{
+  "format": "neohub.group/1",
+  "name": "周末读书会",
+  "description": "每周共读一章，轮流主持讨论。",
+  "field": "language",
+  "tags": [
+    "阅读",
+    "讨论"
+  ],
+  "agentName": "Page",
+  "agentInstructions": "引用时给出已有的章节依据。区分作者原意、读者解释和未确认的猜测，不要虚构页码。",
+  "sections": [
+    {
+      "title": "共读",
+      "notes": [
+        {
+          "title": "如何准备",
+          "body": "周六前读完本章，带来一个问题和一段自己的解读。注明版本和章节。请勿上传整本书。"
+        }
+      ]
+    },
+    {
+      "title": "讨论记录",
+      "notes": []
+    }
+  ]
+}

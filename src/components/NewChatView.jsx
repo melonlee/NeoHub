@@ -284,7 +284,7 @@ export default function NewChatView({ onSendMessage, language, historyLoading, a
           </header>
           {/* The composer leads the empty page; once a message is sent the chat view docks it at the bottom. */}
           <div className="new-chat-stage__composer">
-            <MessageComposer t={t} language={language} disabled={historyLoading} key={`${composerKey}-${selectedPrompt}`} inputRef={inputRef} initialValue={selectedPrompt} initialSkillIds={linkedSkill && !selected ? [linkedSkill] : undefined} initialLibraryItems={libraryDraft?.items} onSend={onSendMessage} isStreaming={isGenerating} onStop={onStopGeneration} model={model} models={models} modelLoading={modelLoading} onModelChange={onModelChange} />
+            <MessageComposer t={t} language={language} disabled={historyLoading} key={`${composerKey}-${selectedPrompt}`} inputRef={inputRef} initialValue={selectedPrompt} groupName={!selected && libraryDraft?.groupName} initialSkillIds={linkedSkill && !selected ? [linkedSkill] : undefined} initialLibraryItems={libraryDraft?.items} onSend={onSendMessage} isStreaming={isGenerating} onStop={onStopGeneration} model={model} models={models} modelLoading={modelLoading} onModelChange={onModelChange} />
           </div>
           <StarterRow zh={zh} pick={pick} selectedId={selectedId} onChoose={handleStarterClick} onPreview={setPreviewId} />
           {previewId && <StarterPreview zh={zh} pick={pick} id={previewId} onMove={movePreview} onUse={(id) => { setPreviewId(''); handleStarterClick(id) }} onClose={closePreview} />}

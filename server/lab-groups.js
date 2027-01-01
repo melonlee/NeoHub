@@ -1,3 +1,4 @@
+import { createGroupWorkflows } from './group-workflows.js'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -200,8 +201,8 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
 
     deleteChunks: db.prepare('DELETE FROM lab_group_chunks WHERE resource_id = ?'),
     insertChunk: db.prepare('INSERT INTO lab_group_chunks (content, resource_id, group_id) VALUES (?, ?, ?)'),
-    search: db.prepare('SELECT resource_id, content FROM lab_group_chunks WHERE lab_group_chunks MATCH @query AND group_id = @group ORDER BY bm25(lab_group_chunks) LIMIT 24'),
-    searchLike: db.prepare("SELECT resource_id, content FROM lab_group_chunks WHERE group_id = @group AND content LIKE @pattern ESCAPE '\\' LIMIT 24"),
+    search: db.prepare('SELECT rowid AS chunkId, resource_id, content FROM lab_group_chunks WHERE lab_group_chunks MATCH @query AND group_id = @group ORDER BY bm25(lab_group_chunks) LIMIT 24'),
+    searchLike: db.prepare("SELECT rowid AS chunkId, resource_id, content FROM lab_group_chunks WHERE group_id = @group AND content LIKE @pattern ESCAPE '\\' LIMIT 24"),
   }
   // A restart interrupts any answer that was streaming; mark it so it does not spin forever.
   statements.staleAnswers.run()
@@ -250,6 +251,13 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
     const view = { id: row.id, sectionId: row.section_id, kind: row.kind, title: row.title, createdAt: row.created_at, addedBy: { id: row.added_by, name: row.added_by_name || '' } }
     if (locked) return { ...view, locked: true }
     view.summary = row.summary
+    view.version = meta.version || row.updated_at
+    if (meta.editor) {
+      view.editor = statements.displayName.get(meta.editor)?.display_name || ''
+      view.editedAt = row.updated_at
+    }
+    if (meta.art) view.art = true
+    if (meta.submission) view.submission = true
     if (row.kind === 'link') Object.assign(view, { url: row.url, domain: meta.domain || '', fetchStatus: row.fetch_status, size: row.body.length })
     if (row.kind === 'skill') view.skill = { name: meta.name, description: meta.description || '', builtin: Boolean(meta.builtin), fileCount: meta.fileCount ?? null, size: meta.size ?? null }
     if (row.kind === 'qa') view.sourceMessageId = row.source_message_id
@@ -350,10 +358,12 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
         if (sources.length >= LIMIT.sources) continue
         const resource = statements.resource.get(row.resource_id, groupId)
         if (!resource) continue
-        source = { n: sources.length + 1, resourceId: resource.id, title: resource.title, kind: resource.kind, excerpts: [] }
+        source = { n: sources.length + 1, resourceId: resource.id, title: resource.title, kind: resource.kind, version: parse(resource.meta_json, {}).version || resource.updated_at, chunks: [], excerpts: [] }
         sources.push(source)
       }
-      if (source.excerpts.length < 2) source.excerpts.push(row.content.split('\n').slice(1).join('\n') || row.content)
+      if (source.excerpts.length >= 2 || source.chunks.includes(row.chunkId)) continue
+      source.chunks.push(row.chunkId)
+      source.excerpts.push(row.content.split('\n').slice(1).join('\n') || row.content)
     }
     return sources
   }
@@ -392,7 +402,7 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
       used.add(Number(n))
       return match
     })
-    return { body: clean, citations: sources.filter(source => used.has(source.n)).map(({ n, resourceId, title, kind }) => ({ n, resourceId, title, kind })) }
+    return { body: clean, citations: sources.filter(source => used.has(source.n)).map(({ n, resourceId, title, kind, version, chunks }) => ({ n, resourceId, title, kind, version, chunks })) }
   }
   function startAnswer(group, asker, question, { privateTo, pairId, replyTo }) {
     const row = post(group.id, { kind: 'agent', body: '', privateTo, pairId, replyTo, askedBy: asker.id, question, agentStatus: 'streaming' })
@@ -565,6 +575,10 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
   if (seed) seedExamples()
 
   /* ---------- Operations ---------- */
+  const workflows = createGroupWorkflows({
+    db, statements, access, requireUser, manager, owner, messageView, reindex, targetSection, createSection,
+    nowIso, text, short, publish, provider, model, tokenQuota, closing, track, answering, busyGroups, limits: LIMIT,
+  })
   const service = {
     discover(user, offset = 0) {
       const minutes = Number(offset)
@@ -595,7 +609,8 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
         if (statements.slugTaken.get(slug)) fail(409, 'GROUP_SLUG_TAKEN', '这个链接已被使用，换一个吧。')
         statements.insertGroup.run({ id, slug, ...fields, tags: JSON.stringify(fields.tags), owner: user.id, invite: randomBytes(9).toString('base64url'), now: at })
         statements.addMember.run(id, user.id, 'owner', at)
-        createSection(id, '资料')
+        if (input.template) workflows.importTemplate(id, user.id, input.template)
+        else createSection(id, '资料')
       })()
       return groupView(statements.byId.get(id), { role: 'owner', owner: true })
     },
@@ -773,13 +788,19 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
       return { sections: shelf(context.group.id, !user) }
     },
 
-    resource(user, slug, resourceId) {
+    resource(user, slug, resourceId, chunks = []) {
       const context = access(slug, user)
       if (context.invited) fail(403, 'GROUP_JOIN_REQUIRED', '加入小组后才能查看资料。')
       const row = typeof resourceId === 'string' && ID.test(resourceId) ? statements.resource.get(resourceId, context.group.id) : null
       if (!row) fail(404, 'RESOURCE_NOT_FOUND', '这份资料不存在或已被移除。')
       if (!user && !openInPreview(context.group.id, row.id)) fail(401, 'SIGN_IN_TO_VIEW', '注册或登录后可以查看全部资料。')
-      return { resource: resourceView(row, { full: true }) }
+      const resource = resourceView(row, { full: true })
+      if (resource.art) resource.image = db.prepare('SELECT image FROM lab_group_art WHERE resource_id = ?').get(row.id)?.image
+      // Fetch only the referenced passages, after the usual visibility checks.
+      if (chunks.length) resource.passages = chunks.slice(0, 2).map(id => db.prepare(
+        'SELECT content FROM lab_group_chunks WHERE rowid = ? AND group_id = ? AND resource_id = ?'
+      ).get(id, row.group_id, row.id)?.content.split('\n').slice(1).join('\n')).filter(Boolean)
+      return { resource }
     },
 
     async addResource(user, slug, input) {
@@ -828,9 +849,10 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
         if (input.title !== undefined || input.body !== undefined) {
           const title = input.title === undefined ? row.title : text(input.title, LIMIT.title, 'INVALID_RESOURCE_TITLE', '标题')
           const body = input.body === undefined || row.kind !== 'note' ? row.body : text(input.body, LIMIT.noteBody, 'INVALID_NOTE', '正文', { multiline: true })
-          statements.editResource.run({ id: row.id, title, body, now: nowIso() })
+          if (row.kind === 'note') workflows.revise(row, user, input.version, title, body)
+          else statements.editResource.run({ id: row.id, title, body, now: nowIso() })
           if (row.kind === 'link' && input.title !== undefined) statements.fetched.run({ id: row.id, title, summary: row.summary, body: row.body, status: row.fetch_status, meta: JSON.stringify({ ...parse(row.meta_json, {}), titleSet: true }), now: nowIso() })
-          reindex(row.id, group.id, title, row.kind === 'skill' ? row.summary : body)
+          reindex(row.id, group.id, title, row.kind === 'skill' ? row.summary : row.kind === 'link' ? `${row.summary}\n${body}` : body)
         }
         if (input.sectionId !== undefined) {
           const sectionId = targetSection(group.id, input.sectionId)
@@ -974,12 +996,17 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
       const body = async (limit = 16_384) => readJson(req, limit)
       if (path === '/api/groups') {
         if (method === 'GET') { json(res, 200, service.discover(user, url.searchParams.get('offset') ?? 0)); return true }
-        if (method === 'POST') { json(res, 201, { group: service.apply(user, await body()) }); return true }
+        if (method === 'POST') { json(res, 201, { group: service.apply(user, await body(512 * 1024)) }); return true }
         fail(405, 'METHOD_NOT_ALLOWED', 'Method not allowed')
       }
       let parts
       try { parts = path.slice('/api/groups/'.length).split('/').map(decodeURIComponent) } catch { fail(400, 'INVALID_PATH', 'Invalid path') }
       const [slug, section, id, action] = parts
+      if (['submissions', 'digest', 'context', 'template', 'history'].includes(section)) {
+        const data = await workflows.request(user, slug, parts, method, body)
+        json(res, 200, data)
+        return true
+      }
       if (parts.length === 1) {
         if (method === 'GET') { json(res, 200, service.detail(user, slug, { invite: url.searchParams.get('invite') || undefined })); return true }
         if (method === 'PATCH') { json(res, 200, { group: service.update(user, slug, await body()) }); return true }
@@ -1002,7 +1029,7 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
       } else if (section === 'resources') {
         if (parts.length === 2 && method === 'GET') { json(res, 200, service.shelf(user, slug)); return true }
         if (parts.length === 2 && method === 'POST') { json(res, 201, await service.addResource(user, slug, await body(12 * 1024 * 1024))); return true }
-        if (parts.length === 3 && method === 'GET') { json(res, 200, service.resource(user, slug, id)); return true }
+        if (parts.length === 3 && method === 'GET') { json(res, 200, service.resource(user, slug, id, url.searchParams.getAll('chunk'))); return true }
         if (parts.length === 3 && method === 'PATCH') { json(res, 200, service.updateResource(user, slug, id, await body(64 * 1024))); return true }
         if (parts.length === 3 && method === 'DELETE') { json(res, 200, await service.removeResource(user, slug, id)); return true }
         if (parts.length === 4 && action === 'package' && method === 'GET') { json(res, 200, await service.skillPackage(user, slug, id)); return true }

@@ -66,7 +66,7 @@ export default function SignUpView({ mode = 'signup', language = 'zh', onAuthMod
             <p className="signup-form__login">{login ? (zh ? '还没有账号？' : 'New here?') : text('signup.loginPrompt', 'Already have an account?')} <button type="button" onClick={() => onAuthModeChange(login ? 'signup' : 'login')} disabled={pending}>{login ? (zh ? '注册' : 'Sign up') : text('signup.login', 'Login')}</button></p>
           </div>
         </form>}
-        <footer className="signup-view__footer">{applying && !login ? (zh ? '为每一个好想法，留一个位置。' : 'Make room for your next idea.') : (zh ? '你的对话和作品会保存在账号里。' : 'Your conversations and work are saved to your account.')}</footer>
+        <footer className="signup-view__footer">{applying && !login ? (zh ? '和同好一起创作。' : 'Create with your group.') : (zh ? '你的对话和作品会保存在账号里。' : 'Your conversations and work are saved to your account.')}</footer>
       </section>
     </div>
   )

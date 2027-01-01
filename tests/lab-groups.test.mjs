@@ -387,3 +387,110 @@ test('example groups are written once, with answers citing their own shelf', asy
   assert.ok(answer.citations.every(citation => shelf.includes(citation.resourceId)))
   assert.ok(shelf.includes(answer.savedResourceId), 'the featured answer is on the shelf')
 })
+
+const workflow = async t => {
+  const c = await fixture(t)
+  const group = await liveGroup(c)
+  const api = (cookie, path, body, method) => c.request('/api/groups/quant-lab' + path, { cookie, body, method })
+  await api(c.bob, '/members', {})
+  return { ...c, group, api }
+}
+
+test('submissions are isolated until approval and never expose a library path or draft', async t => {
+  const { api, alice, bob, carol } = await workflow(t)
+  assert.equal((await api(carol, '/submissions', { title:'file', body:'text' })).status, 403)
+  const post = { title:'art', body:'private script', image:'data:image/png;base64,SGVsbG8=' }
+  assert.equal((await api(bob, '/submissions', post)).status, 400)
+  const { readFile } = await import('node:fs/promises')
+  post.image = 'data:image/jpeg;base64,' + (await readFile(new URL('../examples/starlight/train.jpg', import.meta.url))).toString('base64')
+  const { data: { id } } = await api(bob, '/submissions', { ...post, path:'/private', prompt:'secret' })
+  assert.ok(id)
+  const url = '/submissions/' + id
+  assert.equal((await api(bob, url)).status, 403)
+  assert.equal((await api(bob, url, { action:'approve' })).status, 403)
+  assert.equal((await api(alice, '/submissions')).data.items.length, 1)
+  assert.deepEqual((await api(alice, url)).data.item, { id, title:'art', body:'art', image:post.image })
+  assert.equal((await api(carol, '')).data.sections[0].resources.length, 0)
+  const result = await api(alice, url, { action:'approve' })
+  const resource = (await api(bob, '/resources/' + result.data.resourceId)).data.resource
+  assert.equal(resource.image, post.image)
+  assert.equal(resource.submission, true)
+  assert.doesNotMatch(JSON.stringify({ ...resource, image:null }), /private|secret/)
+  assert.equal((await api(alice, url)).status, 404)
+  const draft = (await api(bob, '/submissions', { title:'draft', body:'draft text' })).data
+  await api(alice, '/submissions/' + draft.id, { action:'reject' })
+  assert.equal((await api(alice, '/submissions/' + draft.id)).status, 404)
+  assert.equal((await api(bob, '')).data.sections[0].resources.length, 1)
+})
+
+test('citations locate distant passages and a stale edit cannot overwrite a new version', async t => {
+  const { api, alice, bob, settle, calls } = await workflow(t)
+  const body = '背景资料'.repeat(1200) + '\n独家约定：过拟合的判断规则'
+  const { resource } = (await api(alice, '/resources', { kind:'note', title:'研究报告', body })).data
+  const answer = (await api(bob, '/messages', { body:'@量化助教 过拟合的判断规则' })).data.answer
+  const ref = (await settle('quant-lab', bob, answer.id)).citations[0]
+  assert.equal(ref.version, resource.version)
+  const url = '/resources/' + resource.id
+  const passage = url + '?chunk=' + ref.chunks[0]
+  assert.match((await api(bob, passage)).data.resource.passages[0], /独家约定/)
+  const edit = { version:ref.version, title:'新报告', body:'过拟合的判断规则已经更新' }
+  const result = await api(alice, url, edit, 'PATCH')
+  assert.notEqual(result.data.resource.version, ref.version)
+  assert.equal((await api(alice, url, edit, 'PATCH')).status, 409)
+  assert.equal((await api(bob, '/history/' + resource.id)).status, 403)
+  assert.equal((await api(alice, '/history/' + resource.id)).data.versions[0].body, body)
+  const newer = (await api(bob, '/messages', { body:'@量化助教 过拟合的判断规则' })).data.answer
+  await settle('quant-lab', bob, newer.id)
+  assert.match(calls.at(-1).messages[1].content, /判断规则已经更新/)
+  assert.doesNotMatch(calls.at(-1).messages[1].content, /独家约定/)
+  await api(alice, url, undefined, 'DELETE')
+  assert.equal((await api(bob, passage)).status, 404)
+})
+
+test('context, digests and read cursors respect visibility across 100+ messages', async t => {
+  const { api, sql, group, alice, bob, carol, calls, settle } = await workflow(t)
+  const sent = (await api(alice, '/messages', { body:'第一天决定周五见' })).data.message
+  const secret = (await api(bob, '/messages', { body:'secret', private:true })).data
+  await settle('quant-lab', bob, secret.answer.id)
+  assert.equal((await api(alice, '/context/' + secret.message.id)).status, 404)
+  const removed = (await api(alice, '/messages', { body:'tombstone' })).data.message
+  await api(alice, '/messages/' + removed.id, undefined, 'DELETE')
+  await sql(`WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<106)
+    INSERT INTO lab_group_messages(id,group_id,seq,rev,kind,body,created_at)
+    SELECT 'm'||i,id,last_seq+i,last_seq+i,'user','message '||i,updated_at FROM n,lab_groups WHERE id=?`, group.id)
+  await sql('UPDATE lab_groups SET last_seq=last_seq+106 WHERE id=?', group.id)
+  assert.ok(!(await api(alice, '')).data.messages.some(m => m.id === sent.id))
+  const { messages } = (await api(alice, '/context/' + sent.id)).data
+  assert.ok(messages.some(m => m.id === sent.id))
+  assert.doesNotMatch(JSON.stringify(messages), /secret|tombstone/)
+  assert.equal((await api(carol, '/digest', {})).status, 403)
+  const before = calls.length
+  const preview = (await api(bob, '/digest', {})).data
+  assert.equal(preview.count, 100)
+  assert.equal(preview.more, true)
+  assert.equal(calls.length, before)
+  calls.answer = JSON.stringify([{ kind:'decision', source:1, text:'周五见' }, { kind:'question', source:101, text:'invalid' }])
+  const digest = (await api(bob, '/digest', { generate:true })).data
+  assert.deepEqual(digest.items, [{ kind:'decision', text:'周五见', id:sent.id }])
+  assert.doesNotMatch(calls.at(-1).messages[1].content, /secret|tombstone/)
+  assert.equal((await api(bob, '/digest', {})).data.count, 100)
+  assert.equal((await api(bob, '/digest', { mark:true, seq:digest.seq, at:digest.at })).status, 200)
+  assert.equal((await api(bob, '/digest', {})).data.count, 7)
+  assert.equal((await api(alice, '/digest', {})).data.count, 100)
+})
+
+test('group templates include only selected notes and imports require review', async t => {
+  const { api, request, alice, bob } = await workflow(t)
+  const note = (await api(alice, '/resources', { kind:'note', title:'说明', body:'可以公开' })).data.resource
+  await api(alice, '/messages', { body:'private member details' })
+  assert.equal((await api(bob, '/template', {})).status, 403)
+  assert.equal((await api(alice, '/template', {})).data.sections[0].notes.length, 0)
+  const template = (await api(alice, '/template', { noteIds:[note.id] })).data
+  assert.doesNotMatch(JSON.stringify(template), /invite|private member|email|owner|messages/)
+  const create = sections => request('/api/groups', { cookie:bob, body:{ ...template, slug:'second-group', visibility:'private', template:{ format:template.format, sections } } })
+  assert.equal((await create([{ title:'资料', notes:[{ title:'a', body:'b', url:'x' }] }])).status, 400)
+  assert.equal((await create(template.sections)).data.group.status, 'pending')
+  const imported = await request('/api/groups/second-group', { cookie:bob })
+  assert.equal(imported.data.sections[0].resources[0].summary, '可以公开')
+  assert.equal((await request('/api/groups/second-group', { cookie:alice })).status, 404)
+})

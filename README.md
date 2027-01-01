@@ -20,6 +20,10 @@ The Starlight Gallery team wants each star on its website to open a work of art.
 
 ![Nova cites the gallery guidelines in the group chat](docs/media/en/groups.webp)
 
+Select a citation to check the [original passage](docs/media/en/citation.webp). A notice flags later edits. Choose **Continue in workspace** to review the excerpt before using it in a Chat draft or a Build file task.
+
+![Review the answer and sources before continuing](docs/media/en/handoff.webp)
+
 <details>
 <summary>What if Mia wants to ask about using a pen name in private?</summary>
 
@@ -57,6 +61,14 @@ Once [the draft is ready](docs/media/en/followup.webp), find it alongside the pa
 
 ![The Library calendar with the artwork, gallery page and new invitation](docs/media/en/library.webp)
 
+### Bring the open call back to the group
+
+Submit a copy of a Markdown file or image from your Library. A manager checks the copy before it appears on the shelf. Rejection leaves the original intact.
+
+![Submitting a copy of the invitation to Starlight Gallery](docs/media/en/submit.webp)
+
+Open **Digest** to review decisions, questions and new references. Check the message count and allowance notice before generating. Private exchanges and deleted messages stay out. Follow a digest item or saved answer back to the discussion. Managers can revise notes and inspect versions. Owners can export a group template.
+
 ### Talk through edits in Build
 
 Switch to Build to discuss a change by voice or start a file task. This is the standby screen before a call.
@@ -80,9 +92,17 @@ npm ci
 cp -n .env.example .env.local
 ```
 
-1. Set `FANTASY_ADMIN_EMAILS` in `.env.local` to your own email. Keep `FANTASY_HOST=127.0.0.1`. To load example groups, set `FANTASY_LAB_GROUP_SEEDS=1` before first launch.
-2. Run `npm run dev`. Open [sign up](http://127.0.0.1:5173/signup) and register with the listed email, leaving the invite code blank. **Email ownership is not verified.** Complete setup locally and protect registration before exposing the server.
-3. Open Admin from the sidebar. The initial admin gets Pro access. Free and Pro are usage tiers assigned by the administrator. Build voice, HD images and group creation require Pro.
+### Try Starlight Gallery
+
+Run `npm run demo` and sign in using the temporary URL and account printed in your terminal. In Groups, open 星光画廊 and ask “@Nova What do the gallery guidelines say about clicking a star?” Check the citation, choose **Continue in workspace**, then ask Chat for an exhibition page. In a new chat, select the page from the Library and request an “open call”. Submit the resulting Markdown file to the group and review it under **Submissions**.
+
+The demo uses scripted replies, images and files. Build opens in standby. No keys or CCB installation are needed. Press Ctrl+C to stop and remove the temporary database.
+
+### Set up your own instance
+
+1. Keep `FANTASY_HOST=127.0.0.1`. Before accepting registrations, run `npm run admin:init -- you@example.com` with your email and enter the password at the prompt. Repeating the command leaves passwords and existing user roles intact.
+2. Run `npm run dev`, [sign in](http://127.0.0.1:5173/login) and issue invitations in Admin. The first administrator gets Pro. Build voice, HD images and group creation require Pro.
+3. Set `FANTASY_LAB_GROUP_SEEDS=1` before initial startup for optional sample groups. Legacy admin email settings only reserve addresses. Existing roles are preserved. Email ownership is unverified, so restrict registration before exposing the service.
 
 You can explore accounts, navigation, groups and the empty Library without a provider. For web-only development, use `ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci` if Electron fails to download. The desktop app needs its binary installed.
 
@@ -114,6 +134,10 @@ The configured providers receive relevant requests. The Mac client uses the `~/N
 ![NeoHub running in the macOS desktop client with a Chinese interface](docs/media/mac.webp)
 
 ### Checks
+
+Import the [gallery](examples/templates/gallery.neohub.json), [book club](examples/templates/book-club.neohub.json) or [builders](examples/templates/builders.neohub.json) template when creating a group. Review the notes and instructions, choose a new slug and submit for approval.
+
+See the [runtime adapter guide](docs/runtime-adapter.md) and run `npm run test:runtime` for the standalone fixture. For the browser regression, install Chrome and run `npm install --no-save --package-lock=false playwright-core` followed by `npm run test:demo`.
 
 ```sh
 npm run build

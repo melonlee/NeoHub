@@ -33,7 +33,7 @@ registerProcessor('pcm16k-capture', Pcm16kCapture)
  * thinking → speaking → idle; 'closed' at the end. Reply audio and the
  * microphone both feed the shared analyser that drives the particle canvas.
  */
-export function createVoiceLabSession({ onState, onUserText, onReplyText, onTurn, onReady, onTask, onProjection, onError, onClose } = {}) {
+export function createVoiceLabSession({ excerpt = '', onState, onUserText, onReplyText, onTurn, onReady, onTask, onProjection, onError, onClose } = {}) {
   let socket, ctx, workletNode, sink, playGain
   let state = 'connecting', muted = false, closed = false
   let nextAt = 0, audioDone = false, replyText = ''
@@ -127,6 +127,7 @@ export function createVoiceLabSession({ onState, onUserText, onReplyText, onTurn
 
     socket = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/lab/voice`)
     socket.binaryType = 'arraybuffer'
+    if (excerpt) socket.onopen = () => send({ type: 'task.excerpt', text: excerpt })
     socket.onmessage = message => {
       if (message.data instanceof ArrayBuffer) play(message.data)
       else { try { handleEvent(JSON.parse(message.data)) } catch { /* ignore malformed */ } }

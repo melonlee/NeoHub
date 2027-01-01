@@ -71,7 +71,7 @@ const likePattern = value => `%${value.replace(/[\\%_]/g, character => `\\${char
 export async function createLocalIdentity(dataDir, options = {}) {
   const {
     db: suppliedDb, secureCookies = false, allowGuests = true, trustProxy = false,
-    adminEmails = [],
+    adminEmails = [], reservedEmails = [],
     sessionTtlMs = DEFAULT_TTL_MS, maxAuthAttempts = 30, authWindowMs = 15 * 60 * 1000,
   } = options
   await mkdir(dataDir, { recursive: true, mode: 0o700 })
@@ -106,10 +106,10 @@ export async function createLocalIdentity(dataDir, options = {}) {
   const updatePlan = db.prepare(`UPDATE users SET plan = ?,
     updated_at = ? WHERE id = ?`)
   const updatePassword = db.prepare('UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?')
-  // FANTASY_ADMIN_EMAILS is a standing allowlist, not a one-off boot step: the
-  // operator usually registers after the first deploy, so the role is applied
-  // whenever such an account authenticates instead of only at startup.
-  const operators = new Set(adminEmails.map(value => String(value).trim().toLowerCase()).filter(Boolean))
+  // Explicit injection for isolated fixtures only. Server configuration supplies
+  // reservedEmails, never an email-based promotion list.
+  const reserved = new Set(reservedEmails)
+  const operators = new Set((process.env.NODE_TEST_CONTEXT ? adminEmails : []).map(value => String(value).trim().toLowerCase()).filter(Boolean))
   const applyOperatorRole = (userId, email, now) => {
     if (!operators.has(email)) return
     const row = selectUser.get(userId)
@@ -281,8 +281,7 @@ export async function createLocalIdentity(dataDir, options = {}) {
     const password = validatePassword(input.password)
     const displayName = normalizeDisplayName(input.displayName) || email.split('@')[0].slice(0, 80)
     if (selectUserByEmail.get(email)) throw httpError(409, 'EMAIL_EXISTS', '该邮箱已注册，请直接登录。')
-    // Operator allowlist accounts bootstrap the console, so they are the only
-    // registrations allowed without an invite code.
+    if (reserved.has(email)) throw httpError(403, 'EMAIL_RESERVED', '该邮箱已保留，请联系管理员。')
     const inviteInput = typeof input.inviteCode === 'string' ? input.inviteCode.trim() : ''
     if (!inviteInput && !operators.has(email)) throw httpError(400, 'INVITE_REQUIRED', '注册需要邀请码。')
     const invite = inviteInput ? invites.assertUsable(inviteInput) : null
@@ -372,7 +371,27 @@ export async function createLocalIdentity(dataDir, options = {}) {
     return { ...publicUser(user), updatedAt: user.updated_at }
   }
 
-  /** Operator entry point for scripts/make-admin.mjs and FANTASY_ADMIN_EMAILS. */
+  // Local-only provisioning. Never silently promote a pre-existing account.
+  identity.bootstrapAdmin = async (address, password) => {
+    assertOpen()
+    const email = normalizeEmail(address)
+    const passwordHash = await hashPassword(validatePassword(password))
+    return db.transaction(() => {
+      const row = selectUserByEmail.get(email)
+      if (row?.role === 'admin') return { created: false, user: publicUser(row) }
+      if (row) throw httpError(409, 'EMAIL_EXISTS', '此邮箱已有账号，请核实身份后使用 make-admin。')
+      if (db.prepare("SELECT 1 FROM users WHERE role = 'admin' LIMIT 1").get()) {
+        throw httpError(409, 'ADMIN_EXISTS', '首位管理员已存在，请使用管理后台。')
+      }
+      const now = new Date().toISOString()
+      const id = randomUUID()
+      insertAccount.run(id, email, passwordHash, email.split('@')[0].slice(0, 80), 'pro', now, now, null)
+      updateRole.run('admin', now, id)
+      return { created: true, user: publicUser(selectUser.get(id)) }
+    }).immediate()
+  }
+
+  /** Operator entry point for scripts/make-admin.mjs. */
   identity.promoteAdmin = async (email) => {
     assertOpen()
     const row = selectUserByEmail.get(normalizeEmail(email))
@@ -455,9 +474,7 @@ export async function createLocalIdentity(dataDir, options = {}) {
     if (!id || id === actorId) throw httpError(409, 'CANNOT_CHANGE_OWN_ROLE', '无法修改当前登录账号自己的角色。')
     const row = selectUser.get(id)
     if (!row || !row.email) throw httpError(404, 'USER_NOT_FOUND', '未找到该账号。')
-    // FANTASY_ADMIN_EMAILS is a standing allowlist: applyOperatorRole would hand
-    // the role straight back on the next login, so refuse rather than pretend.
-    if (role !== 'admin' && operators.has(row.email)) throw httpError(409, 'OPERATOR_EMAIL_LOCKED', '该邮箱在管理员名单中，请先从 FANTASY_ADMIN_EMAILS 移除。')
+    if (role !== 'admin' && operators.has(row.email)) throw httpError(409, 'OPERATOR_EMAIL_LOCKED', '此管理员由测试环境指定。')
     // Open sessions need no attention: every request re-reads the role through
     // the session join, so a change applies to the next request either way.
     updateRole.run(role, new Date().toISOString(), id)
