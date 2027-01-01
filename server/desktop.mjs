@@ -18,7 +18,7 @@ const line = await new Promise((resolve) => createInterface({ input: process.std
 const { cloudUrl, token, user, dataDir, workspaceRoot, runtime = {} } = JSON.parse(line)
 await mkdir(workspaceRoot, { recursive: true })
 // The device has its own runtime, and gets all provider access via the signed-in server.
-const base = loadConfig({ env: { ...process.env, LLMKEY: '', llmkey: '', MODEL_CROSS_KEY: '', IMAGE_API_KEY: '', SEEDUPLEX_API_KEY: '' } })
+const base = loadConfig({ env: { ...process.env, NEOHUB_DB: 'local', LLMKEY: '', llmkey: '', MODEL_CROSS_KEY: '', IMAGE_API_KEY: '', SEEDUPLEX_API_KEY: '' } })
 const config = {
   ...base,
   dataDir, workspaceRoot, host: '127.0.0.1', port: 0,

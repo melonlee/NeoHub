@@ -1,3 +1,4 @@
+import { testMysql } from './mysql-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -31,6 +32,7 @@ async function fixture(t) {
     // other than the account making the request.
     auth: { adminEmails: ['boss@example.com', 'chief@example.com'], allowGuests: false },
   }
+  config.mysql = await testMysql()
   const app = await createApplication(config, { runtime, provider })
   const base = await app.listen(0)
   const jars = new Map()

@@ -1,3 +1,4 @@
+import { mysqlConfig } from './mysql/config.js'
 import { readFileSync } from 'node:fs'
 import { resolve, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -70,6 +71,7 @@ export function loadConfig({ root = PROJECT_ROOT, env = process.env } = {}) {
       // Reserve old operator addresses but never grant a role on email alone.
       reservedEmails: String(values.FANTASY_ADMIN_EMAILS || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean),
     },
+    mysql: mysqlConfig(values, root),
     dataDir: resolve(root, values.FANTASY_DATA_DIR || '.neohub'),
     model: {
       apiKey: (useLLM ? llmKey : values.MODEL_CROSS_KEY) || '',

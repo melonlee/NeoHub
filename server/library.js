@@ -246,8 +246,11 @@ export function createLibrary({ db, dataDir, store, desktop = false }) {
       if (!start || !end || Date.parse(end) <= Date.parse(start) || Date.parse(end) - Date.parse(start) > MAX_CALENDAR_DAYS * DAY_MS) throw httpError(400, 'INVALID_RANGE', `Choose a range of at most ${MAX_CALENDAR_DAYS} days`)
       const minutes = /^-?\d{1,3}$/.test(String(offset ?? '0')) ? Number(offset ?? 0) : NaN
       if (!Number.isInteger(minutes) || minutes < -840 || minutes > 840) throw httpError(400, 'INVALID_OFFSET', 'Invalid time zone offset')
-      const rows = db.prepare(`SELECT date(i.created_at, ?) AS day, i.source AS source, COUNT(*) AS count ${VISIBLE} AND i.created_at >= ? AND i.created_at < ? GROUP BY day, i.source ORDER BY day`)
-        .all(`${minutes >= 0 ? '+' : ''}${minutes} minutes`, userId, start, end)
+      const dayExpression = db.dialect === 'mysql'
+        ? 'DATE(DATE_ADD(LEFT(i.created_at, 19), INTERVAL ? MINUTE))'
+        : 'date(i.created_at, ?)'
+      const rows = db.prepare(`SELECT ${dayExpression} AS day, i.source AS source, COUNT(*) AS count ${VISIBLE} AND i.created_at >= ? AND i.created_at < ? GROUP BY day, i.source ORDER BY day`)
+        .all(db.dialect === 'mysql' ? minutes : `${minutes >= 0 ? '+' : ''}${minutes} minutes`, userId, start, end)
       const days = new Map()
       for (const row of rows) {
         const day = days.get(row.day) || { day: row.day, total: 0, chat: 0, build: 0, local: 0 }

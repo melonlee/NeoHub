@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3'
+import { connectMysql } from './mysql/connection.js'
 import { randomUUID } from 'node:crypto'
 import { mkdir, chmod } from 'node:fs/promises'
 import { resolve, join } from 'node:path'
@@ -307,11 +308,19 @@ function migrate(db) {
 }
 
 // One connection per data directory, shared by identity and chat storage.
-export async function openDatabase(dataDir) {
+export async function openDatabase(dataDir, mysql) {
   const root = resolve(dataDir)
   await mkdir(root, { recursive: true, mode: 0o700 })
   let entry = connections.get(root)
-  if (!entry || !entry.db.open) {
+  if (entry && arguments.length > 1 && JSON.stringify(entry.mysql) !== JSON.stringify(mysql)) {
+    throw new Error('Data directory is already in use with another database configuration')
+  }
+  if (entry && !entry.db.open) throw new Error('Database connection lost. Restart NeoHub.')
+  if (!entry && mysql) {
+    entry = { db: connectMysql(mysql), leases: 0, mysql }
+    connections.set(root, entry)
+  }
+  if (!entry) {
     const db = new Database(join(root, 'fantasy.sqlite'))
     db.pragma('journal_mode = WAL')
     db.pragma('foreign_keys = ON')

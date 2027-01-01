@@ -107,8 +107,19 @@ function assertPrivateDataDir(config) {
 
 export async function createApplication(config, { runtime: suppliedRuntime, provider: suppliedProvider, imageProvider: suppliedImageProvider, connectVoiceUpstream, linkSnapshot } = {}) {
   assertPrivateDataDir(config)
-  const store = await createRunStore(config.dataDir, { workspaceRoot: config.workspaceRoot || null })
+  const database = await openDatabase(config.dataDir, config.cloud?.url ? undefined : config.mysql)
+  try {
+    return await startApplication(config, database, { suppliedRuntime, suppliedProvider, suppliedImageProvider, connectVoiceUpstream, linkSnapshot })
+  } catch (error) {
+    releaseDatabase(config.dataDir)
+    throw error
+  }
+}
+
+async function startApplication(config, database, { suppliedRuntime, suppliedProvider, suppliedImageProvider, connectVoiceUpstream, linkSnapshot }) {
+  const store = await createRunStore(config.dataDir, { db: database, workspaceRoot: config.workspaceRoot || null })
   const identity = await createLocalIdentity(config.dataDir, {
+    db: database,
     secureCookies: Boolean(config.auth?.secureCookies),
     allowGuests: config.auth?.allowGuests !== false,
     trustProxy: Boolean(config.trustProxy),
@@ -117,7 +128,6 @@ export async function createApplication(config, { runtime: suppliedRuntime, prov
   })
   const attachmentService = await createAttachmentService({ dataDir: config.dataDir })
   const skillService = await createSkillService(config.dataDir)
-  const database = await openDatabase(config.dataDir)
   const tokenQuota = createTokenQuota(database, { weeklyTokens: config.quota?.proWeeklyTokens, freeWeeklyTokens: config.quota?.freeWeeklyTokens, weeklyVoiceTokens: config.quota?.proWeeklyVoiceTokens, freeWeeklyImages: config.quota?.freeWeeklyImages, proMonthlyImages: config.quota?.proMonthlyImages })
   await importLegacyWallets(tokenQuota, database, config.dataDir)
   const voiceLab = createVoiceLab({ config, identity, tokenQuota, tasks: () => voiceTasks, connectUpstream: connectVoiceUpstream })
@@ -927,10 +937,10 @@ export async function createApplication(config, { runtime: suppliedRuntime, prov
       await desktopVoice?.close()
       server.closeAllConnections()
       if (server.listening) await new Promise((resolve) => server.close(resolve))
-      // Release the SQLite leases last so persisted state is complete.
+      // Keep the shared connection open through the final store flush.
       await identity.close()
-      releaseDatabase(config.dataDir)
       await store.close()
+      releaseDatabase(config.dataDir)
     },
   }
 }

@@ -1,3 +1,4 @@
+import { testMysql } from './mysql-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -10,7 +11,7 @@ import { createModelGateway, createModelProvider } from '../server/model-gateway
 for (const scenario of ['exact', 'missing', 'interrupted', 'timeout', 'cancelled', 'undispatched', 'revoked-before-dispatch', 'invalid-responses', 'missing-key', 'invalid-endpoint']) {
   test(`account quota and run budget agree for ${scenario} requests`, async t => {
     const dir = await mkdtemp(join(tmpdir(), 'fantasy-model-quota-'))
-    const db = await openDatabase(dir)
+    const db = await openDatabase(dir, await testMysql())
     t.after(async () => { releaseDatabase(dir); await rm(dir, { recursive: true, force: true }) })
     const now = new Date().toISOString()
     db.prepare('INSERT INTO users (id,email,display_name,plan,created_at,updated_at) VALUES (?,?,?,?,?,?)')
@@ -74,13 +75,15 @@ for (const scenario of ['exact', 'missing', 'interrupted', 'timeout', 'cancelled
 
 test('a transient quota database failure is retried with the same reservation and never strands a hold', async t => {
   const dir = await mkdtemp(join(tmpdir(), 'fantasy-model-quota-retry-'))
-  const db = await openDatabase(dir)
+  const db = await openDatabase(dir, await testMysql())
   t.after(async () => { releaseDatabase(dir); await rm(dir, { recursive: true, force: true }) })
   const now = new Date().toISOString()
   db.prepare('INSERT INTO users (id,email,display_name,plan,created_at,updated_at) VALUES (?,?,?,?,?,?)').run('pro', 'pro@example.invalid', 'Pro', 'pro', now, now)
   const quota = createTokenQuota(db, { weeklyTokens: 600 })
   let attempts = 0
-  const trigger = "CREATE TRIGGER fail_once BEFORE INSERT ON token_usage_periods BEGIN SELECT RAISE(ABORT, 'temporary write failure'); END"
+  const trigger = db.dialect === 'mysql'
+    ? "CREATE TRIGGER fail_once BEFORE INSERT ON token_usage_periods FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'temporary write failure'"
+    : "CREATE TRIGGER fail_once BEFORE INSERT ON token_usage_periods BEGIN SELECT RAISE(ABORT, 'temporary write failure'); END"
   const provider = { completion: async () => Response.json({ choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 3 } }) }
   const gateway = await createModelGateway({ maxCalls: 1, maxTokens: 600, maxOutputTokens: 1000, provider })
   t.after(() => gateway.close())

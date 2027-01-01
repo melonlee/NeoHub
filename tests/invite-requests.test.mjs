@@ -1,3 +1,4 @@
+import { testMysql } from './mysql-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -11,6 +12,7 @@ async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), 'fantasy-invite-requests-'))
   const dataDir = join(root, 'data')
   const app = await createApplication({
+    mysql: await testMysql(),
     root, dataDir, host: '127.0.0.1', port: 0, model: { apiKey: 'test' },
     runtime: {}, maxConcurrentRuns: 1, maxModelCalls: 5, maxTokens: 10000, maxOutputTokens: 1000,
     auth: { adminEmails: ['admin@example.com'], allowGuests: false },
@@ -112,7 +114,9 @@ test('review supports rejection, reopening, notes, escaped search, pagination, r
   assert.equal((await update({ action: 'reopen' })).data.request.status, 'pending')
   assert.equal((await manage('?status=pending')).data.total, 3)
   // A failure after code generation must roll back both tables.
-  db.exec("CREATE TRIGGER fail_approval BEFORE UPDATE ON invite_requests WHEN NEW.status = 'approved' BEGIN SELECT RAISE(ABORT, 'fixture rollback'); END")
+  db.exec(db.dialect === 'mysql'
+    ? "CREATE TRIGGER fail_approval BEFORE UPDATE ON invite_requests FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'fixture rollback'"
+    : "CREATE TRIGGER fail_approval BEFORE UPDATE ON invite_requests WHEN NEW.status = 'approved' BEGIN SELECT RAISE(ABORT, 'fixture rollback'); END")
   assert.equal((await update({ action: 'approve' })).status, 500)
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM invite_codes').get().n, 0)
   assert.equal((await manage('?q=one@')).data.requests[0].status, 'pending')

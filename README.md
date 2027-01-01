@@ -6,7 +6,7 @@
 
 **Host an interest group where people and an AI assistant work together.**
 
-**English** · [简体中文](README.zh-CN.md) · [36-second silent tour](docs/media/en/tour.mp4) · [Product architecture](#product-architecture) · [Quick start](#quick-start) · [Setup](#connect-your-services)
+**English** · [简体中文](README.zh-CN.md) · [36-second silent tour](docs/media/en/tour.mp4) · [Technical architecture](#technical-architecture) · [Quick start](#quick-start) · [Setup](#connect-your-services)
 
 `Web`　`macOS · Apple Silicon`　`Admin console`　`Self-hosted`　`0.1.4`
 
@@ -14,11 +14,21 @@
 
 NeoHub gives your group a chat and a shared shelf of references. Each member gets a personal workspace to draw, create files with an agent and reuse those files in another conversation.
 
-## Product architecture
+## Technical architecture
 
-![Members take cited answers into a personal workspace and submit copies for review. Web, macOS and the admin console share a Node.js server with SQLite FTS5 search.](docs/media/en/architecture.webp)
+![Web, macOS and Admin share a Node.js API. Build sends voice tasks to the CC agent core and receives progress and files.](docs/media/en/architecture.webp)
 
-The self-hosted server manages group discussions and shared references. The web app runs the agent and stores personal files on the server. The macOS app does both on your Mac. Both clients use the server to reach your configured language, image and voice providers.
+**Where does work run?** Web runs the agent and keeps workspace files on the server. On macOS, Electron starts a local Node.js process, so tasks and files stay on the Mac. Both clients use the self-hosted server for accounts, group references, model access and quotas. The server can store its data in [MySQL](docs/mysql.md).
+
+**How does the CC agent core work?** Chat and Build use the same [runtime adapter](docs/runtime-adapter.md) for file tasks. Setup builds CCB separately with Bun. The adapter starts it as a Node.js subprocess and exchanges instructions, session events and permission requests over `stream-json`. The agent calls the model gateway with a per-run token. The workspace streams progress over SSE and saves generated files to the Library for reuse.
+
+### Real-time voice in Build
+
+![Audio, tool calls and task events between Build, the Node.js voice relay, Seeduplex and the CC agent core](docs/media/en/voice-flow.webp)
+
+Build captures 16 kHz mono PCM in 20 ms frames. The Node.js relay at `/api/lab/voice` carries audio and transcripts over WebSocket. The client plays replies at 24 kHz. The voice provider key stays on the server.
+
+Ask “Turn this painting into an exhibit page” and Seeduplex can call `start_task`. On Web, the server starts the task. On macOS, a desktop bridge starts it on your Mac. You can keep talking as files appear in the workspace. The assistant reads out a summary when the task finishes.
 
 ## How a group puts on an online exhibition
 
@@ -105,6 +115,8 @@ Run `npm run demo` and sign in using the temporary URL and account printed in yo
 The demo uses scripted replies, images and files. Build opens in standby. No keys or CCB installation are needed. Press Ctrl+C to stop and remove the temporary database.
 
 ### Set up your own instance
+
+Local storage is the default. To use **MySQL 8.4**, [configure a dedicated empty database](docs/mysql.md) before creating the administrator. For an existing instance, stop the server, back up the data and run `npm run db:import:mysql` before restarting.
 
 1. Keep `FANTASY_HOST=127.0.0.1`. Before accepting registrations, run `npm run admin:init -- you@example.com` with your email and enter the password at the prompt. Repeating the command leaves passwords and existing user roles intact.
 2. Run `npm run dev`, [sign in](http://127.0.0.1:5173/login) and issue invitations in Admin. The first administrator gets Pro. Build voice, HD images and group creation require Pro.

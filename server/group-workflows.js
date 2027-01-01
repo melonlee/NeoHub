@@ -129,7 +129,7 @@ export function createGroupWorkflows({
     if (input.mark) {
       if (!Number.isSafeInteger(input.seq) || input.seq < 0 || input.seq > data.seq ||
           typeof input.at !== 'string' || !/^\d{4}-\d\d-\d\dT/.test(input.at) || input.at > data.at) fail(400, 'INVALID_CURSOR', '阅读位置无效。')
-      db.prepare(`INSERT INTO lab_read_positions VALUES (?,?,?,?) ON CONFLICT(group_id,user_id)
+      db.prepare(`INSERT INTO lab_read_positions (group_id,user_id,seq,at) VALUES (?,?,?,?) ON CONFLICT(group_id,user_id)
         DO UPDATE SET seq=max(seq,excluded.seq),at=max(at,excluded.at)`).run(group.id, user.id, input.seq, input.at)
       return { ok: true }
     }

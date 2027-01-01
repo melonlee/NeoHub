@@ -41,7 +41,7 @@ function pdfFixture() {
 }
 
 async function runAttachment(t, { name, content, expectedText, parallelReads = 1, scanned = false, largeImage = false }) {
-  const config = loadConfig()
+  const config = loadConfig({ env: { ...process.env, NEOHUB_DB: 'local' } })
   config.dataDir = await mkdtemp(join(tmpdir(), 'fantasy-image-runtime-'))
   config.port = 0; config.runtime.timeoutMs = 40_000; config.runtime.maxTurns = 4
   const engine = createCcbRuntime(config.runtime)

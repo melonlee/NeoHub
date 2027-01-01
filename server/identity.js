@@ -75,7 +75,7 @@ export async function createLocalIdentity(dataDir, options = {}) {
     sessionTtlMs = DEFAULT_TTL_MS, maxAuthAttempts = 30, authWindowMs = 15 * 60 * 1000,
   } = options
   await mkdir(dataDir, { recursive: true, mode: 0o700 })
-  const db = suppliedDb || await openDatabase(dataDir)
+  const db = suppliedDb || await openDatabase(dataDir, options.mysql)
   const ownsDb = !suppliedDb
   // The pre-SQLite guest cookie was signed with this key. It is still read so
   // an existing visitor keeps their chat history when they create an account.
@@ -238,7 +238,7 @@ export async function createLocalIdentity(dataDir, options = {}) {
     return legacy
   }
 
-  const duplicateEmail = error => error?.code === 'SQLITE_CONSTRAINT_UNIQUE' || /UNIQUE constraint failed: *users\.email/i.test(error?.message || '')
+  const duplicateEmail = error => error?.code === 'ER_DUP_ENTRY' || error?.code === 'SQLITE_CONSTRAINT_UNIQUE' || /UNIQUE constraint failed: *users\.email/i.test(error?.message || '')
 
   const identity = (req) => {
     const row = sessionRow(req)

@@ -6,7 +6,7 @@
 
 **和同好、AI 助手一起办一场线上画展。**
 
-[English](README.md) · **简体中文** · [36 秒无声演示](docs/media/zh/tour.mp4) · [产品架构](#产品架构) · [快速开始](#快速开始) · [接入服务](#接入服务)
+[English](README.md) · **简体中文** · [36 秒无声演示](docs/media/zh/tour.mp4) · [技术架构](#技术架构) · [快速开始](#快速开始) · [接入服务](#接入服务)
 
 `Web`　`macOS · Apple Silicon`　`管理后台`　`自托管`　`0.1.4`
 
@@ -14,11 +14,21 @@
 
 NeoHub 把小组讨论、个人创作和资料库放在同一个工作台。组员可以一起问 AI、查阅共享资料。回到个人空间，你可以画图、生成文件，再把作品带进下一次对话。
 
-## 产品架构
+## 技术架构
 
-![从小组引用资料到个人工作台，再把作品副本交回小组审核。Web、macOS 和管理后台共用 Node.js 服务，SQLite FTS5 支持资料检索。](docs/media/zh/architecture.webp)
+![Web、macOS 和管理后台共用 Node.js 服务。Build 通过语音中继调用 CC 内核，工作区回传任务进度和文件。](docs/media/zh/architecture.webp)
 
-小组讨论和资料架由自托管服务管理。Web 端在服务器上运行 Agent、保存个人文件，macOS 端则在本机完成。两端都通过服务端调用你配置的语言、图像和语音模型。
+**任务在哪里运行？** Web 在服务器上运行 Agent 并保存工作区文件。macOS 通过 Electron 启动本地 Node.js 进程，任务和文件留在 Mac。两端共用自托管服务的账号、小组资料架、模型网关和配额。服务端数据可存入 [MySQL](docs/mysql.md#中文部署说明)。
+
+**CC 内核如何执行任务？** Chat 和 Build 把文件任务交给同一个[运行时适配器](docs/runtime-adapter.md)。安装时用 Bun 构建 CCB。运行时，适配器启动 Node.js 子进程，用 `stream-json` 传递指令、恢复会话、处理工具授权。Agent 使用临时令牌访问模型网关。工作台通过 SSE 接收执行进度，生成的文件可从资料库再次使用。
+
+### Build 实时语音
+
+![Build、Node.js 语音中继、Seeduplex 与 CC 内核之间的音频、工具调用和任务事件时序](docs/media/zh/voice-flow.webp)
+
+麦克风按 20 毫秒分帧，发送 16 kHz 单声道 PCM 音频。Node.js 通过 `/api/lab/voice` 建立双向 WebSocket，转发语音和转写，客户端以 24 kHz 播放回复。语音服务密钥保存在服务端。
+
+当你说「把这张画做成一个展页」，Seeduplex 可以调用 `start_task`。Web 直接启动服务器任务，macOS 通过桌面桥接启动本机任务。通话可以继续，工作台会显示新文件，任务完成后语音助手会播报结果。
 
 ## 小组里一起讨论，个人空间里动手做
 
@@ -105,6 +115,8 @@ cp -n .env.example .env.local
 演示无需密钥或 CCB。回复、插画和文件均为预设，Build 可查看待机界面。演示使用独立的临时数据库，按 Ctrl+C 退出并清理。
 
 ### 自己部署
+
+默认使用本地存储。使用 **MySQL 8.4** 时，请在创建管理员前按[部署说明](docs/mysql.md#中文部署说明)配置独立空库。有旧数据时，先停服备份，再运行 `npm run db:import:mysql`。
 
 1. 保持 `FANTASY_HOST=127.0.0.1`。在开放注册前执行 `npm run admin:init -- you@example.com`，把邮箱换成自己的，按提示输入密码。重复执行不会重置密码或提升已有普通账号。
 2. 执行 `npm run dev` 并[登录](http://127.0.0.1:5173/login)。在侧栏进入后台，按需发放 Free 或 Pro 邀请码。首位管理员为 Pro，Build 语音、高清绘画和创建小组需要 Pro。

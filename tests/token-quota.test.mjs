@@ -1,3 +1,4 @@
+import { testMysql } from './mysql-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, mkdir, rm, realpath, writeFile } from 'node:fs/promises'
@@ -14,7 +15,7 @@ const REGISTERED = Date.parse('2026-10-01T08:00:00.000Z')
 
 async function database(t) {
   const dir = await mkdtemp(join(tmpdir(), 'fantasy-quota-'))
-  const db = await openDatabase(dir)
+  const db = await openDatabase(dir, await testMysql())
   t.after(async () => { releaseDatabase(dir); await rm(dir, { recursive: true, force: true }) })
   const at = new Date(REGISTERED).toISOString()
   const insert = db.prepare('INSERT INTO users (id, email, display_name, plan, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)')
@@ -104,8 +105,10 @@ test('failed database settlement retains the reservation and can be retried exac
   const { db } = await database(t)
   const quota = createTokenQuota(db, { weeklyTokens: 100, now: () => REGISTERED })
   const call = quota.reserve('pro-user', 80)
-  db.exec("CREATE TRIGGER fail_quota BEFORE INSERT ON token_usage_periods BEGIN SELECT RAISE(ABORT, 'write failed'); END")
-  assert.throws(() => quota.settle(call, 60), /write failed/)
+  db.exec(db.dialect === 'mysql'
+    ? "CREATE TRIGGER fail_quota BEFORE INSERT ON token_usage_periods FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'write failed'"
+    : "CREATE TRIGGER fail_quota BEFORE INSERT ON token_usage_periods BEGIN SELECT RAISE(ABORT, 'write failed'); END")
+  assert.throws(() => quota.settle(call, 60), /write failed|ER_SIGNAL_EXCEPTION/)
   assert.equal(quota.usage('pro-user').weekly.remaining, 20)
   assert.equal(db.prepare('SELECT tokens_used FROM users WHERE id = ?').get('pro-user').tokens_used, 0)
   db.exec('DROP TRIGGER fail_quota')
@@ -220,6 +223,7 @@ test('a conversation stops when the week and the bonus run out and new tasks are
       return { completion, cancel: async () => {} }
     },
   }
+  config.mysql = await testMysql()
   const app = await createApplication(config, { runtime, provider })
   const base = await app.listen(0)
   t.after(async () => { await app.close(); await rm(root, { recursive: true, force: true }) })
@@ -268,6 +272,7 @@ for (const phase of ['runtime-active', 'finishing']) test(`cancellation during $
       return { completion: runtimeDone, cancel: async () => finishRuntime({}) }
     },
   }
+  config.mysql = await testMysql()
   const app = await createApplication(config, { runtime, provider })
   const base = await app.listen(0)
   let enteredDrain

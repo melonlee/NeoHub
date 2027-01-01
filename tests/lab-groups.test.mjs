@@ -1,3 +1,4 @@
+import { testMysql } from './mysql-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -33,6 +34,7 @@ async function fixture(t) {
   const calls = []
   const snapshots = []
   const app = await createApplication({
+    mysql: await testMysql(),
     root, dataDir, host: '127.0.0.1', port: 0, model: { apiKey: 'test' },
     runtime: {}, maxConcurrentRuns: 1, maxModelCalls: 5, maxTokens: 10000, maxOutputTokens: 1000,
     auth: { adminEmails: ['admin@example.com'], allowGuests: false },
@@ -371,7 +373,7 @@ test('the desktop forwards groups to the cloud and leaves their event streams op
 test('example groups are written once, with answers citing their own shelf', async t => {
   const dataDir = await mkdtemp(join(tmpdir(), 'fantasy-group-seeds-'))
   t.after(async () => { releaseDatabase(dataDir); await rm(dataDir, { recursive: true, force: true }) })
-  const db = await openDatabase(dataDir)
+  const db = await openDatabase(dataDir, await testMysql())
   const open = () => createLabGroups({ db, dataDir, provider: {}, tokenQuota: {}, skills: {}, seed: true })
   const groups = open()
   open()
@@ -455,9 +457,11 @@ test('context, digests and read cursors respect visibility across 100+ messages'
   assert.equal((await api(alice, '/context/' + secret.message.id)).status, 404)
   const removed = (await api(alice, '/messages', { body:'tombstone' })).data.message
   await api(alice, '/messages/' + removed.id, undefined, 'DELETE')
-  await sql(`WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<106)
-    INSERT INTO lab_group_messages(id,group_id,seq,rev,kind,body,created_at)
-    SELECT 'm'||i,id,last_seq+i,last_seq+i,'user','message '||i,updated_at FROM n,lab_groups WHERE id=?`, group.id)
+  for (let i = 1; i <= 106; i++) {
+    await sql(`INSERT INTO lab_group_messages(id,group_id,seq,rev,kind,body,created_at)
+      SELECT ?,id,last_seq+?,last_seq+?,'user',?,updated_at FROM lab_groups WHERE id=?`,
+      'm' + i, i, i, 'message ' + i, group.id)
+  }
   await sql('UPDATE lab_groups SET last_seq=last_seq+106 WHERE id=?', group.id)
   assert.ok(!(await api(alice, '')).data.messages.some(m => m.id === sent.id))
   const { messages } = (await api(alice, '/context/' + sent.id)).data

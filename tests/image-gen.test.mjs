@@ -1,3 +1,4 @@
+import { testMysql } from './mysql-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -102,6 +103,7 @@ async function fixture(t) {
   const config = { root, dataDir: join(root, 'data'), host: '127.0.0.1', port: 0, model: { apiKey: 'test', model: 'test-model' }, runtime: { timeoutMs: 2000 }, maxConcurrentRuns: 4, maxModelCalls: 5, maxTokens: 10000, maxOutputTokens: 1000,
     image: { model: 'gpt-image-2.5-flare', editModel: 'gpt-image-2.5-sunburst' }, quota: { freeWeeklyImages: 3, proMonthlyImages: 3 },
     auth: { adminEmails: ['operator@example.com'], allowGuests: false } }
+  config.mysql = await testMysql()
   const app = await createApplication(config, { runtime: { check: async () => ({ available: true }), start: async () => ({ completion: Promise.resolve({ content: '' }), cancel: async () => {} }) }, provider, imageProvider })
   const base = await app.listen(0)
   t.after(async () => { await app.close(); await rm(root, { recursive: true, force: true }) })

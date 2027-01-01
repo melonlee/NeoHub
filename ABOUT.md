@@ -4,7 +4,7 @@
 
 ## 一句话介绍
 
-NeoHub 是一个可自托管的 AI 原生协作平台。你可以和组员、AI 智能体一起讨论、共享知识、生成图片，借助智能体开发应用。项目采用 React、Node.js、SQLite 和 Electron 构建。
+NeoHub 是一个可自托管的 AI 原生协作平台。你可以和组员、AI 智能体一起讨论、共享知识、生成图片，借助智能体开发应用。项目采用 React、Node.js 和 Electron 构建，服务端支持 MySQL。
 
 ## 项目介绍
 
@@ -16,7 +16,7 @@ NeoHub 支持 Web 和 macOS。管理后台提供小组审核、邀请、角色�
 
 ## GitHub About
 
-A self-hosted, AI-native collaboration platform for people and AI agents. Group chat, shared knowledge, image generation, and agent-powered app building. Built with React, Node.js, SQLite, and Electron.
+A self-hosted, AI-native collaboration platform for people and AI agents. Group chat, shared knowledge, image generation, and agent-powered app building. Built with React, Node.js and Electron, with optional MySQL storage.
 
 ## GitHub Topics
 

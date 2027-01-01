@@ -1,3 +1,4 @@
+import { testMysql } from './mysql-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -17,6 +18,7 @@ async function fixture(t) {
   const root = await mkdtemp(join(tmpdir(), 'fantasy-analytics-'))
   const dataDir = join(root, 'data')
   const app = await createApplication({
+    mysql: await testMysql(),
     root, dataDir, host: '127.0.0.1', port: 0, model: { apiKey: 'test' },
     runtime: {}, maxConcurrentRuns: 1, maxModelCalls: 5, maxTokens: 10000, maxOutputTokens: 1000,
     auth: { adminEmails: ['admin@example.com'], allowGuests: false },
@@ -109,7 +111,7 @@ test('desktop installs and signed-in web accounts report activity', async t => {
 
 test('the five-minute slot deduplicates heartbeats and the next-day return is measured', async t => {
   const dataDir = await mkdtemp(join(tmpdir(), 'fantasy-analytics-unit-'))
-  const db = await openDatabase(dataDir)
+  const db = await openDatabase(dataDir, await testMysql())
   t.after(async () => { releaseDatabase(dataDir); await rm(dataDir, { recursive: true, force: true }) })
   let clock = Date.parse('2026-10-20T02:00:00Z')
   const analytics = createAnalytics(db, { now: () => clock })
@@ -137,7 +139,7 @@ test('events are validated, rate limited and the dashboard is admin-only', async
   assert.equal((await dashboard(9)).data.range.days, 7, 'unknown ranges fall back to seven days')
 
   const dataDir = await mkdtemp(join(tmpdir(), 'fantasy-analytics-limit-'))
-  const db = await openDatabase(dataDir)
+  const db = await openDatabase(dataDir, await testMysql())
   t.after(async () => { releaseDatabase(dataDir); await rm(dataDir, { recursive: true, force: true }) })
   const limited = createAnalytics(db, { limitPerMinute: 2 })
   const server = (await import('node:http')).createServer(async (req, res) => {

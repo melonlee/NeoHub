@@ -17,7 +17,7 @@ if (!email) {
 }
 
 const config = loadConfig()
-const identity = await createLocalIdentity(config.dataDir, config.auth)
+const identity = await createLocalIdentity(config.dataDir, { ...config.auth, mysql: config.mysql })
 try {
   const user = await identity.promoteAdmin(email)
   console.log(`已将 ${user.email} 设为管理员（用户 ID ${user.id}）。`)

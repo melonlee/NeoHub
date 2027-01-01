@@ -15,8 +15,9 @@ if (port) config.allowedOrigins = [...config.allowedOrigins, `http://127.0.0.1:$
 const application = await createApplication(config)
 const address = await application.listen()
 console.log(`Agent API: ${address}`)
+const viteEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('MYSQL_')))
 const vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', ...process.argv.slice(2)], {
-  cwd: config.root, stdio: 'inherit', env: { ...process.env, FANTASY_API_URL: address },
+  cwd: config.root, stdio: 'inherit', env: { ...viteEnv, FANTASY_API_URL: address },
 })
 let stopping = false
 async function stop() {

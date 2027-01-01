@@ -1,3 +1,4 @@
+import { testMysql } from './mysql-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
@@ -70,6 +71,7 @@ async function fixture(t, { apiKey = 'test-key', script = ANSWER_TURN, voiceToke
   const upstream = await fakeSeeduplex(script)
   const root = await realpath(await mkdtemp(join(tmpdir(), 'fantasy-voice-')))
   const config = { root, dataDir: join(root, 'data'), host: '127.0.0.1', port: 0, model: { apiKey: 'test', model: 'test-model' }, runtime: { timeoutMs: 5000 }, maxConcurrentRuns: 4, maxModelCalls: 5, maxTokens: 10000, maxOutputTokens: 1000, auth: { adminEmails: ['owner@example.com'], allowGuests: false }, quota: { proWeeklyVoiceTokens: voiceTokens }, voice: { apiKey, url: upstream.url, voice: 'test-voice' } }
+  config.mysql = await testMysql()
   const app = await createApplication(config, { runtime, provider, connectVoiceUpstream: () => new WebSocket(upstream.url) })
   const base = await app.listen(0)
   t.after(async () => { await app.close(); upstream.server.close(); await rm(root, { recursive: true, force: true }) })

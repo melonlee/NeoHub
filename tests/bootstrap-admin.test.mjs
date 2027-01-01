@@ -1,3 +1,4 @@
+import { testMysql } from './mysql-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -13,6 +14,12 @@ test('first admin is provisioned offline, reserved email cannot self-register an
   t.after(() => rm(root, { recursive: true, force: true }))
   const email = 'local@example.test', password = randomUUID()
   const env = { FANTASY_ADMIN_EMAILS: email, FANTASY_DATA_DIR: join(root, 'data') }
+  const mysql = await testMysql()
+  env.NEOHUB_DB = mysql ? 'mysql' : 'local'
+  if (mysql) {
+    for (const [key, value] of Object.entries(process.env)) if (key.startsWith('MYSQL_')) env[key] = value
+    env.MYSQL_DATABASE = mysql.database
+  }
   const config = loadConfig({ root, env })
   async function request(path) {
     const app = await createApplication(config, { runtime: {} })

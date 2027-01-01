@@ -13,7 +13,7 @@ import { createModelProvider } from '../server/model-gateway.js'
 test('native Responses completes a real CCB builtin slide skill, preserves tool history, and archives HTML', {
   skip: process.platform !== 'darwin' || process.env.FANTASY_TEST_CCB_REAL !== '1', timeout: 45000,
 }, async t => {
-  const config = loadConfig()
+  const config = loadConfig({ env: { ...process.env, NEOHUB_DB: 'local' } })
   config.dataDir = await mkdtemp(join(tmpdir(), 'fantasy-responses-runtime-'))
   config.port = 0
   config.model = { apiKey: 'responses-fixture-key', baseUrl: 'https://responses-fixture.invalid', apiFormat: 'responses' }

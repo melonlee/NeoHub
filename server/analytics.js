@@ -139,13 +139,13 @@ export function createAnalytics(db, { identity, trustProxy = false, now = Date.n
       COALESCE(SUM(kind = 'download'), 0) AS downloads,
       COUNT(DISTINCT CASE WHEN kind = 'download' THEN visitor END) AS downloaders
     FROM site_events WHERE day BETWEEN ? AND ?`)
-  const siteNewVisitors = db.prepare('SELECT COUNT(*) AS count FROM (SELECT MIN(day) AS first FROM site_events GROUP BY visitor) WHERE first BETWEEN ? AND ?')
+  const siteNewVisitors = db.prepare('SELECT COUNT(*) AS count FROM (SELECT MIN(day) AS first FROM site_events GROUP BY visitor) AS first_visits WHERE first BETWEEN ? AND ?')
   const siteDaily = db.prepare(`SELECT day, SUM(kind = 'pageview') AS pageviews, COUNT(DISTINCT CASE WHEN kind = 'pageview' THEN visitor END) AS visitors,
       SUM(kind = 'pageview' AND entry = 1) AS visits, SUM(kind = 'download') AS downloads
     FROM site_events WHERE day BETWEEN ? AND ? GROUP BY day`)
   const siteSources = db.prepare(`SELECT source, COUNT(*) AS visits, COUNT(DISTINCT visitor) AS visitors FROM site_events
     WHERE kind = 'pageview' AND entry = 1 AND day BETWEEN ? AND ? GROUP BY source ORDER BY visits DESC`)
-  const siteReferrers = db.prepare(`SELECT referrer AS host, source, COUNT(*) AS visits FROM site_events
+  const siteReferrers = db.prepare(`SELECT referrer AS host, MIN(source) AS source, COUNT(*) AS visits FROM site_events
     WHERE kind = 'pageview' AND entry = 1 AND referrer IS NOT NULL AND day BETWEEN ? AND ? GROUP BY referrer ORDER BY visits DESC, host LIMIT 10`)
   const siteCampaigns = db.prepare(`SELECT utm_source AS source, COALESCE(utm_campaign, '') AS campaign, COUNT(*) AS visits FROM site_events
     WHERE kind = 'pageview' AND entry = 1 AND utm_source IS NOT NULL AND day BETWEEN ? AND ? GROUP BY utm_source, utm_campaign ORDER BY visits DESC LIMIT 10`)
@@ -160,16 +160,20 @@ export function createAnalytics(db, { identity, trustProxy = false, now = Date.n
   const activityDaily = db.prepare(`SELECT day, COUNT(*) AS active, COUNT(DISTINCT user_id) AS users, SUM(minutes) AS minutes
     FROM client_activity WHERE surface = ? AND day BETWEEN ? AND ? GROUP BY day`)
   const firstDays = `SELECT visitor, MIN(day) AS first FROM client_activity WHERE surface = ? GROUP BY visitor`
-  const activityNewDaily = db.prepare(`SELECT first AS day, COUNT(*) AS count FROM (${firstDays}) WHERE first BETWEEN ? AND ? GROUP BY first`)
+  const activityNewDaily = db.prepare(`SELECT first AS day, COUNT(*) AS count FROM (${firstDays}) AS first_days WHERE first BETWEEN ? AND ? GROUP BY first`)
   // Of the installs first seen in the range (up to its second-to-last day), how many came back the next day.
   const nextDayRetention = db.prepare(`SELECT COUNT(*) AS cohort, COALESCE(SUM(EXISTS (
-      SELECT 1 FROM client_activity next WHERE next.surface = ? AND next.visitor = f.visitor AND next.day = date(f.first, '+1 day')
+      SELECT 1 FROM client_activity next WHERE next.surface = ? AND next.visitor = f.visitor AND next.day = ${db.dialect === 'mysql' ? 'DATE_ADD(f.first, INTERVAL 1 DAY)' : "date(f.first, '+1 day')"}
     )), 0) AS retained FROM (${firstDays}) f WHERE f.first BETWEEN ? AND ?`)
   // Each install counts once, under the version it ran most recently.
   const desktopVersions = db.prepare(`SELECT COALESCE(version, '') AS version, COUNT(*) AS installs FROM (
-      SELECT visitor, version, MAX(day) FROM client_activity WHERE surface = 'desktop' AND day BETWEEN ? AND ? GROUP BY visitor
-    ) GROUP BY version ORDER BY installs DESC LIMIT 10`)
-  const signupDaily = db.prepare(`SELECT strftime('%Y-%m-%d', created_at, '+8 hours') AS day, COUNT(*) AS count FROM users
+      SELECT visitor, version, ROW_NUMBER() OVER (PARTITION BY visitor ORDER BY day DESC) AS latest
+      FROM client_activity WHERE surface = 'desktop' AND day BETWEEN ? AND ?
+    ) AS versions WHERE latest = 1 GROUP BY version ORDER BY installs DESC LIMIT 10`)
+  const signupDay = db.dialect === 'mysql'
+    ? 'DATE(DATE_ADD(LEFT(created_at, 19), INTERVAL 8 HOUR))'
+    : "strftime('%Y-%m-%d', created_at, '+8 hours')"
+  const signupDaily = db.prepare(`SELECT ${signupDay} AS day, COUNT(*) AS count FROM users
     WHERE email IS NOT NULL AND created_at >= ? AND created_at < ? GROUP BY day`)
 
   function site(from, to) {

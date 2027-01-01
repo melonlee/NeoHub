@@ -30,7 +30,7 @@ try {
   if (process.argv.length !== 3) throw new Error('npm run admin:init -- you@example.com')
   const config = loadConfig()
   const password = await readSecret()
-  const identity = await createLocalIdentity(config.dataDir, config.auth)
+  const identity = await createLocalIdentity(config.dataDir, { ...config.auth, mysql: config.mysql })
   try {
     const result = await identity.bootstrapAdmin(process.argv[2], password)
     console.log(result.created ? '管理员已创建，请登录 NeoHub。' : '管理员已存在，密码未更改。')

@@ -1,3 +1,4 @@
+import { testMysql } from './mysql-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdtemp, realpath, rm, writeFile } from 'node:fs/promises'
@@ -36,7 +37,7 @@ test('desktop Build voice: the cloud speaks, the task runs on the Mac and stays 
   const cloudRuns = []
   const cloudRuntime = { check: async () => ({ available: true }), start: async (ctx) => { cloudRuns.push(ctx.prompt); return { completion: Promise.resolve({ content: 'cloud ran it' }), cancel: async () => {} } } }
   const provider = { models: async () => ({ data: [{ id: 'test-model' }], defaultModel: 'test-model' }), resolveModel: async () => 'test-model', completion: async () => Response.json({ choices: [{ message: { content: '做好了，一个咖啡馆网页。' } }], usage: { prompt_tokens: 10, completion_tokens: 5 } }) }
-  const cloud = await createApplication({ root: cloudRoot, dataDir: join(cloudRoot, 'data'), host: '127.0.0.1', port: 0, model: { apiKey: 'test', model: 'test-model' }, runtime: { timeoutMs: 5000 }, maxConcurrentRuns: 4, maxModelCalls: 5, maxTokens: 10000, maxOutputTokens: 1000, auth: { adminEmails: ['owner@example.com'], allowGuests: false }, voice: { apiKey: 'k', url: upstream.url, voice: 'v' } }, { runtime: cloudRuntime, provider, connectVoiceUpstream: () => new WebSocket(upstream.url) })
+  const cloud = await createApplication({ mysql: await testMysql(), root: cloudRoot, dataDir: join(cloudRoot, 'data'), host: '127.0.0.1', port: 0, model: { apiKey: 'test', model: 'test-model' }, runtime: { timeoutMs: 5000 }, maxConcurrentRuns: 4, maxModelCalls: 5, maxTokens: 10000, maxOutputTokens: 1000, auth: { adminEmails: ['owner@example.com'], allowGuests: false }, voice: { apiKey: 'k', url: upstream.url, voice: 'v' } }, { runtime: cloudRuntime, provider, connectVoiceUpstream: () => new WebSocket(upstream.url) })
   const cloudBase = await cloud.listen(0)
   t.after(async () => { await cloud.close(); upstream.server.close(); await rm(cloudRoot, { recursive: true, force: true }) })
   const post = (path, body) => fetch(`${cloudBase}${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then(response => response.json())

@@ -112,6 +112,10 @@ function chunksOf(title, body) {
  * Public groups show a limited preview to visitors who are not signed in.
  */
 export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, model = '', snapshot = fetchSnapshot, now = () => Date.now(), seed = false }) {
+  const mysql = db.dialect === 'mysql'
+  // LAST_INSERT_ID(expr) belongs to this connection, so a concurrent writer
+  // cannot change the sequence we just allocated.
+  const increment = mysql && db.prepare('UPDATE lab_groups SET last_seq = LAST_INSERT_ID(last_seq + 1) WHERE id = ?')
   const groupColumns = `g.*, u.display_name AS owner_name,
     (SELECT COUNT(*) FROM lab_group_members m WHERE m.group_id = g.id) AS member_count,
     (SELECT COUNT(*) FROM lab_group_resources r WHERE r.group_id = g.id) AS resource_count`
@@ -139,7 +143,7 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
     review: db.prepare('UPDATE lab_groups SET status = @status, room_no = @room, review_note = @note, reviewed_by = @admin, reviewed_at = @now, updated_at = @now WHERE id = @id'),
     nextRoom: db.prepare('SELECT COALESCE(MAX(room_no), 0) + 1 AS room FROM lab_groups WHERE field = ?'),
     setInvite: db.prepare('UPDATE lab_groups SET invite_token = ?, updated_at = ? WHERE id = ?'),
-    nextSeq: db.prepare('UPDATE lab_groups SET last_seq = last_seq + 1 WHERE id = ? RETURNING last_seq'),
+    nextSeq: mysql ? { get: id => ({ last_seq: increment.run(id).lastInsertRowid }) } : db.prepare('UPDATE lab_groups SET last_seq = last_seq + 1 WHERE id = ? RETURNING last_seq'),
     adminRows: db.prepare(`SELECT ${groupColumns}, u.email AS owner_email FROM lab_groups g JOIN users u ON u.id = g.owner_id
       WHERE (@status = 'all' OR g.status = @status) AND (@q = '' OR g.name LIKE @pattern ESCAPE '\\' OR g.slug LIKE @pattern ESCAPE '\\' OR u.email LIKE @pattern ESCAPE '\\')
       ORDER BY CASE g.status WHEN 'pending' THEN 0 ELSE 1 END, g.created_at DESC LIMIT @limit OFFSET @offset`),
@@ -178,7 +182,7 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
     sections: db.prepare('SELECT * FROM lab_group_sections WHERE group_id = ? ORDER BY position, id'),
     section: db.prepare('SELECT * FROM lab_group_sections WHERE id = ? AND group_id = ?'),
     sectionByTitle: db.prepare('SELECT * FROM lab_group_sections WHERE group_id = ? AND title = ?'),
-    insertSection: db.prepare('INSERT INTO lab_group_sections (id, group_id, title, position) VALUES (?, ?, ?, (SELECT COALESCE(MAX(position), -1) + 1 FROM lab_group_sections WHERE group_id = ?))'),
+    insertSection: db.prepare('INSERT INTO lab_group_sections (id, group_id, title, position) VALUES (?, ?, ?, (SELECT pos FROM (SELECT COALESCE(MAX(position), -1) + 1 AS pos FROM lab_group_sections WHERE group_id = ?) AS positions))'),
     renameSection: db.prepare('UPDATE lab_group_sections SET title = ? WHERE id = ?'),
     positionSection: db.prepare('UPDATE lab_group_sections SET position = ? WHERE id = ?'),
     deleteSection: db.prepare('DELETE FROM lab_group_sections WHERE id = ?'),
@@ -192,7 +196,7 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
     resourceTitles: db.prepare(`SELECT r.title FROM lab_group_resources r JOIN lab_group_sections s ON s.id = r.section_id WHERE r.group_id = ? ORDER BY s.position, r.position LIMIT 40`),
     sectionItems: db.prepare('SELECT id FROM lab_group_resources WHERE section_id = ? ORDER BY position, created_at'),
     insertResource: db.prepare(`INSERT INTO lab_group_resources (id, group_id, section_id, position, kind, title, summary, url, body, fetch_status, meta_json, source_message_id, added_by, created_at, updated_at)
-      VALUES (@id, @groupId, @sectionId, (SELECT COALESCE(MAX(position), -1) + 1 FROM lab_group_resources WHERE section_id = @sectionId), @kind, @title, @summary, @url, @body, @fetchStatus, @meta, @source, @addedBy, @now, @now)`),
+      VALUES (@id, @groupId, @sectionId, (SELECT pos FROM (SELECT COALESCE(MAX(position), -1) + 1 AS pos FROM lab_group_resources WHERE section_id = @sectionId) AS positions), @kind, @title, @summary, @url, @body, @fetchStatus, @meta, @source, @addedBy, @now, @now)`),
     editResource: db.prepare('UPDATE lab_group_resources SET title = @title, body = @body, updated_at = @now WHERE id = @id'),
     moveResource: db.prepare('UPDATE lab_group_resources SET section_id = ?, position = ? WHERE id = ?'),
     fetched: db.prepare('UPDATE lab_group_resources SET title = @title, summary = @summary, body = @body, fetch_status = @status, meta_json = @meta, updated_at = @now WHERE id = @id'),
@@ -201,7 +205,14 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
 
     deleteChunks: db.prepare('DELETE FROM lab_group_chunks WHERE resource_id = ?'),
     insertChunk: db.prepare('INSERT INTO lab_group_chunks (content, resource_id, group_id) VALUES (?, ?, ?)'),
-    search: db.prepare('SELECT rowid AS chunkId, resource_id, content FROM lab_group_chunks WHERE lab_group_chunks MATCH @query AND group_id = @group ORDER BY bm25(lab_group_chunks) LIMIT 24'),
+    // Rank matching passages inside this group, including Chinese trigrams.
+    // Pass search words as JSON data rather than interpolating query syntax.
+    search: mysql ? db.prepare(`SELECT c.rowid AS chunkId, c.resource_id, c.content
+      FROM lab_group_chunks c
+      JOIN JSON_TABLE(@query, '$[*]' COLUMNS(term VARCHAR(4000) PATH '$')) AS terms
+        ON LOCATE(terms.term COLLATE utf8mb4_0900_bin, LOWER(c.content)) > 0
+      WHERE c.group_id = @group GROUP BY c.rowid
+      ORDER BY COUNT(*) DESC, c.rowid LIMIT 24`) : db.prepare('SELECT rowid AS chunkId, resource_id, content FROM lab_group_chunks WHERE lab_group_chunks MATCH @query AND group_id = @group ORDER BY bm25(lab_group_chunks) LIMIT 24'),
     searchLike: db.prepare("SELECT rowid AS chunkId, resource_id, content FROM lab_group_chunks WHERE group_id = @group AND content LIKE @pattern ESCAPE '\\' LIMIT 24"),
   }
   // A restart interrupts any answer that was streaming; mark it so it does not spin forever.
@@ -344,7 +355,7 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
   /* ---------- Assistant ---------- */
   function retrieve(groupId, question) {
     const terms = searchTerms(question)
-    let rows = terms.length ? statements.search.all({ query: terms.map(term => `"${term.replace(/"/g, '""')}"`).join(' OR '), group: groupId }) : []
+    let rows = terms.length ? statements.search.all({ query: mysql ? JSON.stringify(terms) : terms.map(term => `"${term.replace(/"/g, '""')}"`).join(' OR '), group: groupId }) : []
     if (!rows.length) {
       for (const term of (question.match(/\p{Script=Han}{2}|[a-z0-9]{2,}/giu) || []).slice(0, 6)) {
         rows = rows.concat(statements.searchLike.all({ group: groupId, pattern: `%${term.replace(/[\\%_]/g, char => `\\${char}`)}%` }))
