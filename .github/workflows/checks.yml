@@ -54,12 +54,15 @@ jobs:
       - run: npm ci
       - name: Test disposable MySQL databases
         run: |
-          export MYSQL_USER=root MYSQL_HOST=127.0.0.1 MYSQL_PORT=3309
+          export MYSQL_USER=root MYSQL_SOCKET="$RUNNER_TEMP/db/mysqld.sock"
           export MYSQL_PASSWORD="$(openssl rand -hex 24)"
           echo "::add-mask::$MYSQL_PASSWORD"
-          docker run --name db -d -p 127.0.0.1:3309:3306 -e MYSQL_ROOT_PASSWORD="$MYSQL_PASSWORD" -e MYSQL_ROOT_HOST=% mysql:8.4
-          for i in {1..60}; do
+          mkdir "$RUNNER_TEMP/db"
+          docker run --name db -d --network none -v "$RUNNER_TEMP/db:/var/run/mysqld" -e MYSQL_ROOT_PASSWORD="$MYSQL_PASSWORD" mysql:8.4
+          for i in {1..45}; do
             docker exec db mysqladmin ping -h127.0.0.1 --silent && break
             sleep 2
           done
+          export NEOHUB_TEST_MYSQL=1
+          node --test --test-reporter=tap tests/mysql.test.mjs
           npm run test:mysql
