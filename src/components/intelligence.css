@@ -1,0 +1,226 @@
+.nh-admin,
+.nh-review,
+.nh-proposal {
+  border: 1px solid #dddcd6;
+  border-radius: 16px;
+  padding: 16px;
+  background: #fbfaf7;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.nh-admin {
+  margin: 12px 0 18px;
+}
+.nh-admin fieldset {
+  border: 0;
+  padding: 16px 0 0;
+  margin: 0;
+}
+.nh-admin summary {
+  font-weight: 650;
+  cursor: pointer;
+}
+.nh-line {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.nh-line label {
+  min-width: 0;
+}
+.nh-line select,
+.nh-admin input:not([type='checkbox']),
+.nh-line input,
+.nh-proposal textarea {
+  background: white;
+  color: #202329;
+  font: inherit;
+  font-size: 14px;
+  max-width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid #dbdbd7;
+}
+.nh-line select {
+  max-width: min(100%, 420px);
+  text-overflow: ellipsis;
+}
+.nh-proposal {
+  background: white;
+}
+.nh-proposal textarea {
+  width: 100%;
+  resize: vertical;
+}
+.nh-quote,
+.nh-conflict {
+  padding: 10px 14px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: #274b77;
+  background: #eef5ff;
+  border: 0;
+  border-radius: 9px;
+  font: inherit;
+}
+.nh-quote {
+  cursor: pointer;
+}
+.nh-conflict {
+  color: #8f471d;
+  background: #fff1de;
+}
+.nh-toggle {
+  display: flex;
+  gap: 10px;
+  align-items: start;
+}
+.nh-toggle small {
+  display: block;
+}
+.nh-toggle input,
+.nh-review input {
+  accent-color: #3755bd;
+}
+.nh-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px;
+}
+.nh-metrics span {
+  border: 1px solid #e4e0d9;
+  background: white;
+  border-radius: 12px;
+  padding: 10px 15px;
+  font-size: 13px;
+}
+.nh-metrics b {
+  display: block;
+  font-size: 22px;
+  font-weight: 580;
+  color: #254293;
+}
+.nh-map {
+  display: grid;
+  grid-template-columns: 43% 57%;
+  background:
+    radial-gradient(#dedbd5 0.85px, transparent 0.95px) 0 0/14px 14px,
+    #fbfaf7;
+  padding: 24px 14px;
+  border-radius: 14px;
+  border: 1px solid #e6e3de;
+  align-items: center;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+.nh-center {
+  padding-right: 16px;
+  position: relative;
+}
+.nh-center:after,
+.nh-branches > div:before {
+  content: '';
+  position: absolute;
+  right: 0;
+  width: 16px;
+  height: 1px;
+  background: #98a5bc;
+  top: 50%;
+}
+.nh-branches > div {
+  padding: 6px 0 6px 16px;
+  position: relative;
+}
+.nh-branches > div:before {
+  left: 0;
+}
+.nh-branches > div:after {
+  content: '';
+  top: 0;
+  left: 0;
+  position: absolute;
+  width: 1px;
+  height: 100%;
+  background: #98a5bc;
+}
+.nh-branches > div:first-child:after {
+  top: 50%;
+  height: 50%;
+}
+.nh-branches > div:last-child:after {
+  height: 50%;
+}
+.nh-branches > div:only-child:after,
+.nh-center:has(+ .nh-branches:empty):after {
+  display: none;
+}
+.nh-node {
+  color: #1a263d;
+  text-align: left;
+  width: 100%;
+  border: 1px solid #dadce1;
+  border-left: 4px solid #728fbf;
+  background: white;
+  padding: 12px;
+  border-radius: 10px;
+  box-shadow: 0 2px 4px #10264a08;
+  cursor: pointer;
+  transition: transform 0.18s;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.nh-node:hover {
+  transform: translateY(-2px);
+}
+.nh-node small {
+  display: block;
+  margin-bottom: 3px;
+  color: inherit;
+  opacity: 0.78;
+  font-size: 12px;
+}
+.nh-node strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+  font-size: 14px;
+}
+.nh-node.nh-graph-memory,
+.nh-node.nh-graph-message {
+  border-left-color: #e58954;
+}
+.nh-node.nh-graph-file,
+.nh-node.nh-graph-task {
+  border-left-color: #a295cc;
+}
+.nh-center .nh-node {
+  background: #203b86;
+  border-color: #203b86;
+  color: white;
+}
+.nh-relations > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid #eee;
+}
+.nh-relations small {
+  font-size: 12px;
+  color: #6a6972;
+}
+.nh-passage {
+  padding: 9px 12px;
+  border-left: 3px solid #bc6a40;
+  background: #fff8ee;
+  font-size: 14px;
+  white-space: pre-line;
+}

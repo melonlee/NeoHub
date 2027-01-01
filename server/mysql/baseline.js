@@ -376,3 +376,10 @@ export const collaboration = [
     FOREIGN KEY (resource_id) REFERENCES lab_group_memory(resource_id) ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin`,
 ]
+
+import { intelligenceTables } from '../intelligence-schema.js'
+export const intelligence = intelligenceTables.map(sql => sql
+  .replace('CREATE TABLE IF NOT EXISTS lab_ai_jobs (','CREATE TABLE IF NOT EXISTS lab_ai_jobs (INDEX lab_ai_work(state,created_at),')
+  .replace('CREATE TABLE IF NOT EXISTS lab_memory_events (','CREATE TABLE IF NOT EXISTS lab_memory_events (INDEX lab_events_group(group_id,resource_id),')
+  .replace('CREATE TABLE IF NOT EXISTS lab_ai_suggestions (','CREATE TABLE IF NOT EXISTS lab_ai_suggestions (INDEX lab_suggestions_group(group_id,state),')
+  + ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin')

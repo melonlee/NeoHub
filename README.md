@@ -6,9 +6,9 @@
 
 **Work with people and AI agents in groups, remember shared decisions and turn conversations into reusable work.**
 
-**English** · [简体中文](README.zh-CN.md) · [36-second silent tour](docs/media/en/tour.mp4) · [Technical architecture](#technical-architecture) · [Group memory](#ai-native-group-context-and-memory) · [Recovery and replay](#context-recovery-and-event-replay) · [Quick start](#quick-start) · [Setup](#connect-your-services)
+**English** · [简体中文](README.zh-CN.md) · [36-second silent tour](docs/media/en/tour.mp4) · [Group intelligence](#group-intelligence) · [Technical architecture](#technical-architecture) · [Group memory](#ai-native-group-context-and-memory) · [Recovery and replay](#context-recovery-and-event-replay) · [Quick start](#quick-start) · [Setup](#connect-your-services)
 
-`Web`　`macOS · Apple Silicon`　`Admin console`　`Self-hosted`　`0.4.0`
+`Web`　`macOS · Apple Silicon`　`Admin console`　`Self-hosted`　`0.5.0`
 
 </div>
 
@@ -82,7 +82,7 @@ The blue version reveals a painting when you click a star. The orange one shows 
 | --- | --- |
 | ![Selecting a public message about the blue version](docs/media/en/clarify.webp) | ![Reviewing the thread, confirmed memory and source version](docs/media/en/context.webp) |
 
-Choose **Review workspace brief** to edit the question, selected thread, answer, active memories and citations before taking them into Chat or Build. Unrelated recent messages stay out. New answers store a context record with references to messages and source versions.
+Choose **Review workspace brief** to edit the question, selected thread, answer, active memories and citations before taking them into Chat or Build. Unrelated recent messages stay out. New answers store a context record with message and version references, retrieval methods and relationship identifiers.
 
 <details>
 <summary>What if Mia wants to ask about using a pen name in private?</summary>
@@ -153,11 +153,39 @@ Search, preview, download and import templates when applying for a group. Review
 
 Open **Projects** or **Link project** on a public message. Create a task, claim it and request review. Group managers can accept or return it. Save Markdown, TXT, JSON or HTML as text, linking the copy to a task, discussion and note version. Managers can approve and restore older content as a new version. Remove private content first. All members can read the full project history. Each project allows 12 files, 40 versions per file and 1 MiB total. Copy your draft before reloading a stale revision.
 
-Group memory distinguishes decisions, constraints, preferences, goals, progress, open questions and background knowledge. Set an expiry or explicitly supersede a decision. Inactive notes remain searchable as ordinary references. Reply to one message and add up to three other public references. Simple weekday and color conflicts offer a one-time override without editing decisions. Find current tasks and decisions in the digest.
+Group memory distinguishes decisions, constraints, preferences, goals, progress, open questions and background knowledge. Set an expiry or explicitly supersede a decision. Retired versions stay on the shelf and are excluded from routine retrieval. Reply to one message and add up to three other public references. Simple weekday and color conflicts offer a one-time override without editing decisions. Find current tasks and decisions in the digest.
 
 ![Group tasks and reviewed files](docs/media/en/projects.webp)
 
 For public groups, expand **Showcase** on a file. Author consent, manager approval and publication are separate steps. Visitors can see the filename, version and plain text, including HTML source. [Check the publication and withdrawal rules](docs/group-guide.md).
+
+## Group intelligence
+
+> When are entries due, why did the deadline move, and who is updating the call for artists?
+
+A group member can check the Friday deadline on the shelf, follow the decision back to the discussion, then find the person who claimed the update and the file they submitted.
+
+![How hybrid search, reviewed memory and project relationships inform an answer](docs/media/en/flow.webp)
+
+### Find the source in your own words
+
+Ask “When should I send my painting?” to find a note about the artwork deadline. Open **Answer context** to check the passage, its version and whether the assistant cited it. NeoHub merges keyword and semantic rankings. If the embedding service fails, keyword search still works.
+
+| From a question to a passage | From a task to a decision and a file |
+| --- | --- |
+| [![Semantic match and cited passage](docs/media/en/semantic.webp)](docs/media/en/semantic.webp) | [![A task linked to its project, assignee, decision and file revision](docs/media/en/graph.webp)](docs/media/en/graph.webp) |
+
+### Let the group choose what to remember
+
+Choose **Suggest memory** on a public member message. Owners can also turn on automatic extraction in **Group memory**. Each batch of 20 new public member messages can produce suggestions with quotes. Group managers can edit, merge, replace or dismiss them. Pending suggestions stay out of answers. Extraction skips private exchanges and assistant replies.
+
+Open **Knowledge graph** to follow up to two recorded links from a memory, project, task or file. Jump back to the discussion or select a project to ask about it. The graph distinguishes the person who confirmed a decision from the task assignee and the file author.
+
+| Review a suggestion | Manage models and usage |
+| --- | --- |
+| [![Review a quote, category and expiration](docs/media/en/suggestions.webp)](docs/media/en/suggestions.webp) | [![Independent controls for retrieval, extraction and the graph](docs/media/en/intelligence.webp)](docs/media/en/intelligence.webp) |
+
+These screenshots show the running local demo with sample messages and scripted model responses. **All three features default to off.** Instance admins can enable them separately under **Admin console → Interest groups → Group intelligence**. Web and macOS share the server configuration. SQLite or MySQL stores the vectors and relationships. Review [setup, data sharing and checks](docs/group-intelligence.md) before enabling a provider.
 
 ## Technical architecture
 
@@ -173,7 +201,7 @@ The group is discussing two exhibit pages, one blue and one orange. When Mia say
 
 - **Clarify the target.** For short references like this, NeoHub holds the draft. Pick a public message, add detail or choose **Send without history**. Until you confirm, the group sees no post and the model receives no request. More complex conflicts rely on the assistant asking a follow-up and need human review.
 - **Choose the conversation.** A reply follows up to six public messages in the selected thread. An ordinary question uses up to eight recent public messages. Private exchanges and deleted messages stay out of that history. Sending without history still allows group memory and shelf search.
-- **Confirm lasting decisions.** In **Group memory**, owners and group admins can review and confirm up to 32 active notes of 600 characters each. Each answer receives up to four selected by retrieval relevance, category and recency. Edits require fresh confirmation. Removed notes remain searchable. Suggestions and AI answers never become group decisions automatically.
+- **Confirm lasting decisions.** In **Group memory**, owners and group admins can review and confirm up to 32 active notes of 600 characters each. Each answer receives up to four selected by retrieval relevance, category and recency. Edits require fresh confirmation. Explicit history questions can retrieve retired notes with a status label. Suggestions and AI answers never become group decisions automatically.
 
 | Confirm the gallery guidelines | Compare the revised note with the earlier version |
 | --- | --- |

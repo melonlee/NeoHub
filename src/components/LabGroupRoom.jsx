@@ -1,4 +1,5 @@
 import { Projects } from './Projects'
+import { Graph } from './GroupIntelligence'
 import { AnswerContext, GroupMemory, Dialog, Digest, Handoff, NoteEditor, ReviewWorks, TemplateExport } from './GroupWorkflows'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CloseIcon, CopyIcon, OpenExternalIcon, PlusIcon, TrashIcon } from '../icons'
@@ -89,6 +90,9 @@ export default function LabGroupRoom({ onWork, slug, invite, language, zh, user,
   const [loadError, setLoadError] = useState('')
   const [progress, setProgress] = useState({})
   const [pane, setPane] = useState('chat')
+  const [root,setRoot]=useState('')
+  const [projectRef,setProjectRef]=useState(null)
+  function explore(id='') { setRoot(id);setModal('graph') }
   const [draft, setDraft] = useState('')
   const [privateMode, setPrivateMode] = useState(false)
   const [replyTo, changeReply] = useState(null)
@@ -253,7 +257,7 @@ export default function LabGroupRoom({ onWork, slug, invite, language, zh, user,
     for (const member of members) if (member.id !== user?.id && body.includes(`@${member.name}`)) mentions.push(member.id)
     setSending(true)
     try {
-      const result = await sendMessage(slug, { body, mentions, private: privateMode, standalone, overrides, references:refs.map(r=>r.id), ...(replyTo ? { replyTo: replyTo.id } : {}) })
+      const result = await sendMessage(slug, { body, mentions,projectId:projectRef?.id.slice(8), private: privateMode, standalone, overrides, references:refs.map(r=>r.id), ...(replyTo ? { replyTo: replyTo.id } : {}) })
       if (result.clarification) {
         setClarify({...result.clarification,standalone})
         return
@@ -261,7 +265,7 @@ export default function LabGroupRoom({ onWork, slug, invite, language, zh, user,
       stick.current = true
       upsert(result.message)
       if (result.answer) upsert(result.answer)
-      setDraft(''); setReplyTo(null); setMention(null)
+      setDraft(''); setProjectRef(null); setReplyTo(null); setMention(null)
     } catch (error) {
       showToast(groupError(error, language))
     } finally {
@@ -341,7 +345,13 @@ export default function LabGroupRoom({ onWork, slug, invite, language, zh, user,
     const live = group.status === 'active'
     const tools = []
     if (canTalk && live && !message.private && !streaming && message.status !== 'failed') {
-      tools.push(<button key="project" className="lab-act" onClick={() => {setOrigin(message); setModal('projects')}}>{zh ? '关联项目' : 'Link project'}</button>)
+      if (group.features?.extract && message.kind==='user') tools.push(<button key="suggest" className="lab-act" onClick={()=>{
+        const source=[message,replyTo,...refs].filter(m=>m?.kind==='user'&&!m.private)
+        const ids=[...new Set(source.map(m=>m.id))].slice(0,4)
+        if(window.confirm(zh?'将这 '+ids.length+' 条公开发言发送给聊天模型提炼，交由小组管理员审核？':'Send '+ids.length+' public message(s) to the chat model for review by group managers?'))
+          run(()=>groupAction(slug,'intelligence',{action:'suggest',ids}),zh?'已提交提炼':'Extraction queued')
+      }}>{zh?'提炼记忆':'Suggest memory'}</button>)
+      tools.push(<button key="project"  className="lab-act" onClick={() => {setOrigin(message); setModal('projects')}}>{zh ? '关联项目' : 'Link project'}</button>)
       if (replyTo && replyTo.id !== message.id && refs.length < 3 && !refs.some(r=>r.id===message.id)) {
         tools.push(<button key="ref" className="lab-act" onClick={()=>setRefs([...refs,message])}>{zh ? '加入参考' : 'Add reference'}</button>)
       }
@@ -423,6 +433,7 @@ export default function LabGroupRoom({ onWork, slug, invite, language, zh, user,
         )}
         <div className={`lab-composer${privateMode ? ' is-private' : ''}`}>
           {privateMode && <div className="lab-composer__note"><Icon name="lock" size={14} /><span>{zh ? `私下问${group.agentName}：问题和回答只有你能看到，之后可以分享到小组。` : `Ask ${group.agentName} privately. Only you see this until you share it.`}</span></div>}
+          {projectRef&&<div className="lab-composer__note">{zh?'关联项目':'Project'} · {projectRef.label}<button className="lab-x" onClick={()=>setProjectRef(null)}>×</button></div>}
           {refs.map(r => <div key={r.id} className="lab-composer__note">
             <span className="lab-composer__quote">{zh ? '参考' : 'Reference'} · {r.body.slice(0,72)}</span>
             <button className="lab-x" onClick={()=>setRefs(refs.filter(x=>x!==r))}>×</button>
@@ -480,6 +491,7 @@ export default function LabGroupRoom({ onWork, slug, invite, language, zh, user,
             <div className="lab-room-head__actions">
               {canTalk && <button className="lab-button" onClick={() => {setOrigin(null);setModal('projects')}}>{zh ? '共享项目' : 'Projects'}</button>}
               {canTalk && <button className="lab-button" onClick={() => setModal('memory')}>{zh ? '小组记忆' : 'Group memory'}</button>}
+              {canTalk && group.features?.graph && <button className="lab-button" onClick={()=>explore()}>{zh?'知识图谱':'Knowledge graph'}</button>}
               {canTalk && <button className="lab-button" onClick={() => setModal('digest')}>{zh ? '小组简报' : 'Digest'}</button>}
               {canTalk && manager && <button className="lab-button" onClick={() => setModal('review')}>{zh ? '投稿' : 'Submissions'}</button>}
               {role === 'owner' && <button className="lab-button" onClick={() => setModal('template')}>{zh ? '导出模板' : 'Export template'}</button>}
@@ -524,8 +536,11 @@ export default function LabGroupRoom({ onWork, slug, invite, language, zh, user,
           {composer}
         </section>
       </div>
-      {modal === 'projects' && <Projects allowPublic={group.visibility==='public'} key={slug} slug={slug} manager={manager} user={user} sections={data.sections} source={origin} zh={zh} onClose={()=>setModal(null)} jump={jump} />}
-      {modal === 'memory' && <GroupMemory slug={slug} zh={zh} manager={manager} sections={data.sections} onClose={() => setModal(null)} />}
+      {modal === 'projects' && <Projects explore={group.features?.graph?explore:null} allowPublic={group.visibility==='public'} key={slug} slug={slug} manager={manager} user={user} sections={data.sections} source={origin} zh={zh} onClose={()=>setModal(null)} jump={jump} />}
+      {modal === 'memory' && <GroupMemory owner={role==='owner'} features={group.features} explore={explore} jump={jump} slug={slug} zh={zh} manager={manager} sections={data.sections} onClose={() => setModal(null)} />}
+      {modal==='graph'&&<Graph {...{root,slug,zh,jump}} onClose={()=>setModal(null)}
+        open={({id})=>{setModal(null);setDrawer({id})}}
+        ask={node=>{setProjectRef(node);setModal(null);if(!draft.includes('@'+group.agentName))insertAgent()}}/>}
       {evidence && <AnswerContext slug={slug} zh={zh} message={evidence} onClose={() => setEvidence(null)}
         jump={id => { setEvidence(null); jump(id) }}
         open={item => { setEvidence(null); openCitation({ ...item, resourceId: item.id }) }}

@@ -3,6 +3,8 @@
 // Handlers raise errors with a code and a Chinese message; codes missing here
 // keep their message (most technical errors are written in English already).
 export const ERROR_TEXT_EN = {
+  STALE_SUGGESTION: 'Refresh and check the source messages, category and previous memory.',
+  INVALID_INTELLIGENCE: 'Check the model, feature settings and daily limit.',
   ACCOUNT_CLAIMED: 'This guest identity is already linked to an account.',
   ACCOUNT_DISABLED: 'This account is disabled. Contact an administrator.',
   ADMIN_EXISTS: 'An administrator already exists. Use the admin console.',

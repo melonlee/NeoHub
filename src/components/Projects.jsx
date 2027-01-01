@@ -6,7 +6,7 @@ import './projects.css'
 
 const states = { open:['待领取','Open'], active:['进行中','In progress'], review:['待验收','In review'], done:['已完成','Done'] }
 
-export function Projects({ allowPublic,zh,slug,manager,user,source,sections,onClose,jump }) {
+export function Projects({ explore,allowPublic,zh,slug,manager,user,source,sections,onClose,jump }) {
   const t = (cn,en) => zh ? cn : en
   const [list,setList] = useState([])
   const [project,setProject] = useState(null)
@@ -39,7 +39,7 @@ export function Projects({ allowPublic,zh,slug,manager,user,source,sections,onCl
         action ? { action,revision:project?.revision,...fields,...link } : undefined)
       if (!id && !action) { setList(result.projects); setProject(null) }
       else setProject(result)
-      if (!action || action === 'create') { setTitle(''); setTask(''); setTaskId(''); edit(null); setNoteId('') }
+      if (!action || action === 'create') { if(action==='create') setTitle(''); setTask(''); setTaskId(''); edit(null); setNoteId('') }
       if (action === 'task') { setTask(''); setOrigin(null) }
       if (action === 'write' || action === 'restore') {
         edit(result.files.find(f => f.name === fields.name)); setOrigin(null)
@@ -64,6 +64,7 @@ export function Projects({ allowPublic,zh,slug,manager,user,source,sections,onCl
       </> : <>
         <div className="group-actions">
           <button className="lab-link" onClick={() => load()}>← {t('所有项目','Projects')}</button>
+          {explore&&<button className="lab-link" onClick={()=>explore('project:'+project.id)}>{t('知识图谱','Knowledge graph')}</button>}
           <button className="lab-link" onClick={() => load(project.id)}>{t('重新载入','Reload')} · r{project.revision}</button>
         </div>
         <details><summary>{t('关联笔记','Reference note')}{noteId ? ' · '+notes.find(n=>n.id===noteId)?.title : ''}</summary>
@@ -77,6 +78,7 @@ export function Projects({ allowPublic,zh,slug,manager,user,source,sections,onCl
           return <div key={item.id} className="group-context-card">
             <b>{item.title}</b> · {states[item.state][zh?0:1]} {item.assignee?.name}
             <div className="group-actions">{link(item)}
+              {explore&&<button className="lab-link" onClick={()=>explore('task:'+item.id)}>{t('查看关联','Connections')}</button>}
               {item.state==='open' && button('claim',t('领取','Claim'))}
               {item.state==='active' && mine && button('submit',t('提交验收','Request review'))}
               {item.state==='active' && (mine || manager) && button('release',t('释放任务','Release'))}
@@ -93,6 +95,7 @@ export function Projects({ allowPublic,zh,slug,manager,user,source,sections,onCl
         </div>
         {(working || !project.files.length) && <>
         {latest && <><small>{latest.author.name} · {new Date(latest.at).toLocaleString()} {link(latest)}
+          {explore&&<button className="lab-link" onClick={()=>explore('file:'+project.id+':'+file.name+':'+file.versions.length)}>{t('查看关联','Connections')}</button>}
           {latest.noteVersion && ' · '+(notes.find(n=>n.id===latest.noteId)?.title || t('原笔记','Note'))+' @ '+latest.noteVersion}
           {latest.taskId && ' · '+project.tasks.find(v=>v.id===latest.taskId)?.title}
           {latest.restoredFrom && ' ↩ v'+latest.restoredFrom}</small>

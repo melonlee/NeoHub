@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { httpError } from './http.js'
 
 // Only interrupt short, target-dependent requests. More complex conflicts
@@ -15,7 +16,7 @@ const publicTurn = row => row && !row.deleted_at && !row.private_to &&
   (row.kind === 'user' || (row.kind === 'agent' && row.agent_status === 'done'))
 const speaker = (row, group) => row.author_name || JSON.parse(row.mentions_json || '[]').find(v=>v.startsWith('assistant:'))?.slice(10) || group.agent_name
 const maxMemory = 32
-const categories = ['decision','constraint','preference','profile','progress','question','knowledge']
+export const categories = ['decision','constraint','preference','profile','progress','question','knowledge']
 
 // Only prompt on concrete competing values; unrecognized conflicts still go
 // through the assistant's clarification instructions.
@@ -47,6 +48,40 @@ export function createGroupContext({ db, statements, nowIso, short }) {
   const lookup = db.prepare('SELECT context_json FROM lab_answer_context WHERE message_id=?')
   const discard = db.prepare('DELETE FROM lab_answer_context WHERE message_id=?')
 
+  const event = db.prepare('INSERT INTO lab_memory_events(id,group_id,resource_id,version,kind,happened_at,related_id,related_version,evidence_json) VALUES (?,?,?,?,?,?,?,?,?)')
+  function log(groupId, id, rev, kind, extra = {}) {
+    event.run(randomUUID(),groupId,id,rev,kind,extra.at || nowIso(),extra.replaces || null,
+      extra.previousVersion || null,JSON.stringify(extra.evidence || []))
+  }
+  // Older versions retained only active confirmations and one replacement ID.
+  // Never infer a missing past revision from the current text.
+  db.transaction(() => {
+    const legacy = db.prepare(`SELECT m.*,r.replaces_id FROM lab_group_memory m LEFT JOIN lab_memory_rules r ON m.resource_id=r.resource_id
+      WHERE NOT EXISTS (SELECT 1 FROM lab_memory_events e WHERE e.resource_id=m.resource_id AND e.version=m.version)`).all()
+    for (const row of legacy) log(row.group_id,row.resource_id,row.version,'confirmed',{at:row.confirmed_at,replaces:row.replaces_id})
+  })()
+  function history(groupId) {
+    const events = db.prepare('SELECT * FROM lab_memory_events WHERE group_id=? ORDER BY happened_at DESC,id DESC').all(groupId)
+    const inactive = new Map()
+    const live = new Set(memories(groupId).map(row => row.id))
+    for (const row of readMemory.all(groupId)) {
+      if (!live.has(row.id) && row.expires_at && row.expires_at <= nowIso())
+        inactive.set(row.id,{version:row.confirmed_version,kind:'expired',at:row.expires_at})
+    }
+    for (const e of events) {
+      if (e.kind !== 'confirmed' && !live.has(e.resource_id) && !inactive.has(e.resource_id))
+        inactive.set(e.resource_id,{version:e.version,kind:e.kind,at:e.happened_at})
+      if (e.related_id && !e.related_version && !live.has(e.related_id) && !inactive.has(e.related_id))
+        inactive.set(e.related_id,{kind:'superseded',at:e.happened_at})
+    }
+    return {events, inactive}
+  }
+  function invalidate(groupId,id,kind='edited') {
+    const row = db.prepare('SELECT version FROM lab_group_memory WHERE resource_id=? AND group_id=?').get(id,groupId)
+    if (row) log(groupId,id,row.version,kind)
+    unpin.run(groupId,id)
+  }
+
   function memory(groupId) {
     return { limit: maxMemory, items: memories(groupId).map(row => ({
       category:row.category || 'decision', expiresAt:row.expires_at || '', replaces:row.replaces_id || '',
@@ -54,12 +89,13 @@ export function createGroupContext({ db, statements, nowIso, short }) {
     })) }
   }
 
-  const confirm = db.transaction((groupId, user, id, input) => {
+  const confirm = db.transaction((groupId, user, id, input, evidence = []) => {
     const row = statements.resource.get(id, groupId)
     if (!row || row.kind !== 'note' || JSON.parse(row.meta_json).art) throw httpError(404, 'NOTE_NOT_FOUND', '请选择本组的文字笔记。')
     if (version(row) !== input?.version) throw httpError(409, 'NOTE_CONFLICT', '笔记已修改，请重新查看后确认。')
     if (typeof input.enabled !== 'boolean') throw httpError(400, 'INVALID_MEMORY', '需要明确确认或移除。')
-    unpin.run(groupId, id)
+    if (input.enabled) unpin.run(groupId,id)
+    else invalidate(groupId,id,'removed')
     if (input.enabled) {
       if ([...row.body].length > 600) throw httpError(400, 'MEMORY_TOO_LONG', '请先将决定整理成 600 字以内的笔记。')
       const category = input.category ?? 'decision'
@@ -71,9 +107,10 @@ export function createGroupContext({ db, statements, nowIso, short }) {
       if (input.replaces) {
         const previous = memories(groupId).find(item => item.id === input.replaces && version(item) === input.previousVersion)
         if (!previous) throw httpError(409,'NOTE_CONFLICT','旧约定已变更，请刷新。')
-        unpin.run(groupId,previous.id)
+        invalidate(groupId,previous.id,'superseded')
       }
       if (memories(groupId).length >= maxMemory) throw httpError(409, 'MEMORY_LIMIT', '已确认 32 条记忆，请先移除一条。')
+      log(groupId,id,version(row),'confirmed',{replaces:input.replaces,previousVersion:input.previousVersion,evidence})
       add.run(id, groupId, version(row), user.id, nowIso())
       db.prepare('INSERT INTO lab_memory_rules(resource_id,category,expires_at,replaces_id) VALUES(?,?,?,?)')
         .run(id,category,expires,input.replaces || '')
@@ -116,7 +153,7 @@ export function createGroupContext({ db, statements, nowIso, short }) {
     const confirmed = memories(group.id)
     const score = r => (relevant.has(r.id) ? 10 : 0) + ({constraint:4,decision:3,profile:2}[r.category || 'decision'] || 0)
     const pinned = confirmed.sort((a,b) => score(b)-score(a) || b.confirmed_at.localeCompare(a.confirmed_at)).slice(0,4).map(row => ({
-      category:row.category || 'decision',
+      category:row.category || 'decision', via:matches.find(m=>m.resourceId===row.id)?.via,
       resourceId: row.id, title: row.title, kind: 'note', version: version(row), memory: true,
       chunks: [], excerpts: [row.body],
     }))
@@ -126,7 +163,7 @@ export function createGroupContext({ db, statements, nowIso, short }) {
     // Persist identities and versions only. Recheck group, visibility and
     // source version when someone inspects or exports a context later.
     const manifest = { mode, override, turns: history.map(row => row.id), sources: sources.map(source => ({
-      id: source.resourceId, version: source.version, memory: Boolean(source.memory), n: source.n, chunks: source.chunks,
+      id: source.resourceId, via: source.via, historical: source.historical, version: source.version, memory: Boolean(source.memory), n: source.n, chunks: source.chunks,
     })) }
     return { history, mode, sources, manifest, override }
   }
@@ -138,13 +175,13 @@ export function createGroupContext({ db, statements, nowIso, short }) {
     }
     const json = lookup.get(id)?.context_json
     if (!json) return { available: false }
-    const { mode, turns, sources, override } = JSON.parse(json)
+    const { mode, turns, sources, override, links } = JSON.parse(json)
     const cited = new Set(JSON.parse(row.citations_json).map(c => c.n))
     const request = row.reply_to && statements.message.get(row.reply_to, group.id)
     const question = request && !request.deleted_at && (!request.private_to || request.private_to === viewer) ? row.question : ''
     const active = new Set(memories(group.id).map(item => item.id))
     return {
-      available: true, mode, question, override:Boolean(override),
+      available: true, links, mode, question, override:Boolean(override),
       turns: turns.map(key => {
         const item = statements.message.get(key, group.id)
         return publicTurn(item)
@@ -153,20 +190,22 @@ export function createGroupContext({ db, statements, nowIso, short }) {
       }),
       sources: sources.map(source => {
         const item = statements.resource.get(source.id, group.id)
-        const info = { n: source.n, memory: source.memory, cited: cited.has(source.n), version: source.version }
+        const info = { n: source.n, via:source.via, historical:source.historical, memory: source.memory, cited: cited.has(source.n), version: source.version }
         if (!item) return { ...info, unavailable: true }
         const stale = source.version !== version(item)
         const released = source.memory && !active.has(item.id)
-        return { ...info, id: item.id, title: item.title, stale, released, chunks: stale ? [] : source.chunks,
+        const passages=stale || source.memory ? [] : source.chunks.slice(0,2).map(id=>db.prepare(
+          'SELECT content FROM lab_group_chunks WHERE rowid=? AND resource_id=? AND group_id=?'
+        ).get(id,item.id,group.id)?.content.split('\n').slice(1).join('\n')).filter(Boolean)
+        return { ...info, passages, id: item.id, title: item.title, stale, released, chunks: stale ? [] : source.chunks,
           ...(source.memory && !stale && !released ? { body: item.body } : {}) }
       }),
     }
   }
 
   return {
-    memory, confirm, choices, select, inspect,
+    memory, confirm, choices, select, inspect, history, invalidate,
     conflicts: (id,question) => conflicts(question, memories(id).filter(r => !['knowledge','question','progress'].includes(r.category))),
-    invalidate: (groupId, id) => unpin.run(groupId, id),
     save: (id, manifest) => record.run(id, JSON.stringify(manifest)),
     remove: id => discard.run(id),
   }

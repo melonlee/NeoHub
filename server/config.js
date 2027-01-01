@@ -80,6 +80,13 @@ export function loadConfig({ root = PROJECT_ROOT, env = process.env } = {}) {
       // Reserve old operator addresses but never grant a role on email alone.
       reservedEmails: String(values.FANTASY_ADMIN_EMAILS || '').split(',').map(value => value.trim().toLowerCase()).filter(Boolean),
     },
+    intelligence: {
+      base: values.NEOHUB_EMBEDDING_BASE_URL || '',
+      key: values.NEOHUB_EMBEDDING_KEY || '',
+      model: values.NEOHUB_EMBEDDING_MODEL || '',
+      chat: (useLLM ? values.LLM_MODEL : values.MODEL_CROSS_MODEL) || '',
+      chatBase: (useLLM ? values.LLM_BASE_URL : values.MODEL_CROSS_URL) || '',
+    },
     mysql: mysqlConfig(values, root),
     dataDir: resolve(root, values.FANTASY_DATA_DIR || '.neohub'),
     model: {

@@ -1,3 +1,4 @@
+import { intelligenceTables } from './intelligence-schema.js'
 import Database from 'better-sqlite3'
 import { connectMysql } from './mysql/connection.js'
 import { randomUUID } from 'node:crypto'
@@ -305,6 +306,10 @@ const MIGRATIONS = [
         category TEXT NOT NULL, expires_at TEXT NOT NULL, replaces_id TEXT NOT NULL
       );
     `)
+  }],
+  ['neohub-group-intelligence-v1', db => {
+    for (const sql of intelligenceTables) db.exec(sql)
+    db.exec('CREATE INDEX lab_ai_work ON lab_ai_jobs(state, created_at); CREATE INDEX lab_events_group ON lab_memory_events(group_id, resource_id); CREATE INDEX lab_suggestions_group ON lab_ai_suggestions(group_id,state)')
   }],
 ]
 

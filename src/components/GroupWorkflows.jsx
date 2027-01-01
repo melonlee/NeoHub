@@ -1,23 +1,11 @@
+import { Suggestions, Relations, term } from './GroupIntelligence'
 import { TemplateCatalog } from './TemplateCatalog'
 import React, { useState, useEffect } from 'react'
-import { CloseIcon } from '../icons'
 import { getResource, groupAction, groupError, listGroups, updateResource } from '../lib/groupsClient'
 import './lab-groups.css'
 
-export function Dialog({ title, zh, onClose, children, wide }) {
-  useEffect(() => {
-    const onKey = event => { if (event.key === 'Escape') onClose() }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-  return <div className="lab-layer">
-    <button type="button" className="lab-layer__scrim" onClick={onClose} aria-label={zh ? '关闭' : 'Close'} tabIndex={-1} />
-    <div className={`lab-dialog${wide ? ' lab-dialog--wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
-      <div className="lab-dialog__head"><h2>{title}</h2><button type="button" className="lab-x" onClick={onClose} aria-label={zh ? '关闭' : 'Close'}><CloseIcon size={18} /></button></div>
-      {children}
-    </div>
-  </div>
-}
+import { Dialog } from './GroupDialog'
+export { Dialog }
 
 function useAction(zh) {
   const [busy, setBusy] = useState(false)
@@ -239,7 +227,7 @@ export function ReviewWorks({ slug, zh, onClose }) {
 }
 
 const categories = {decision:'决定',constraint:'限制',preference:'偏好',profile:'小组目标',progress:'进度',question:'待确认',knowledge:'知识'}
-export function GroupMemory({ slug, zh, manager, sections, onClose }) {
+export function GroupMemory({ features,owner,explore,jump,slug, zh, manager, sections, onClose }) {
   const [data, setData] = useState(null)
   const [preview, setPreview] = useState(null)
   const { busy, run, notice } = useAction(zh)
@@ -258,14 +246,16 @@ export function GroupMemory({ slug, zh, manager, sections, onClose }) {
   })
   const long = preview && [...preview.body].length > 600
   return <Dialog title={zh ? '小组记忆' : 'Group memory'} zh={zh} onClose={onClose}>
-    <p>{zh ? '保存最多 32 条有效记忆，每轮按相关性和类型选取最多 4 条。修改后需重新确认。移除记忆会保留原笔记，仍可按问题检索。' : 'Keep up to 32 active memories. Up to four are selected by relevance and category. Edits need new confirmation. Removing a memory keeps its note searchable.'}</p>
+    <p>{zh ? '保存最多 32 条有效记忆，每轮按相关性和类型选取最多 4 条。修改后需重新确认。失效约定只在追问历史时检索，原笔记仍保留在资料架。' : 'Keep up to 32 active memories. Up to four are selected by relevance and category. Edits need new confirmation. Retired notes stay on the shelf and are retrieved for history questions only.'}</p>
     {notice}
     {data && <div className="group-flow">
+      {manager&&features?.extract&&<Suggestions {...{slug,owner,zh,jump}} items={data.items} refresh={async()=>setData(await groupAction(slug,'memory'))}/>}
       {!data.items.length && <small>{zh ? '还没有确认的约定。' : 'No confirmed notes yet.'}</small>}
       {data.items.map(item => <div key={item.id} className="group-context-card">
         <strong>{item.title}</strong><p>{item.body}</p>
-        <small>{zh ? categories[item.category] : item.category} · {item.expiresAt && new Date(item.expiresAt).toLocaleString()}{item.replaces && (zh?' 已替代旧约定':' Supersedes a prior note')}</small>
+        <small>{term(item.category,zh)} · {item.expiresAt && new Date(item.expiresAt).toLocaleString()}{item.replaces && (zh?' 已替代旧约定':' Supersedes a prior note')}</small>
         <small>{zh ? '确认人' : 'Confirmed by'} {item.reviewer} · {new Date(item.at).toLocaleDateString()}</small>
+        {features?.graph&&<button className="lab-link" onClick={()=>explore('note:'+item.id)}>{zh?'查看关联':'Connections'} ↗</button>}
         {manager && <button className="lab-link" disabled={busy} onClick={() => update(item, false)}>{zh ? '移除记忆' : 'Remove from memory'}</button>}
       </div>)}
       {manager && <>
@@ -281,7 +271,7 @@ export function GroupMemory({ slug, zh, manager, sections, onClose }) {
         </label>
         {preview && <><pre>{preview.body}</pre>
           <label>{zh?'类型':'Category'}<select className="nh-input" value={category} onChange={e=>setCategory(e.target.value)}>
-            {Object.entries(categories).map(([id,label])=><option key={id} value={id}>{zh?label:id}</option>)}
+            {Object.entries(categories).map(([id,label])=><option key={id} value={id}>{term(id,zh)}</option>)}
           </select></label>
           <label>{zh?'到期时间（可选）':'Expiry (optional)'}<input className="nh-input" type="datetime-local" value={until} onChange={e=>setUntil(e.target.value)}/></label>
           <label>{zh?'替代旧约定':'Supersede'}<select className="nh-input" value={replaces} onChange={e=>setReplaces(e.target.value)}>
@@ -335,10 +325,13 @@ export function AnswerContext({ slug, zh, message, onClose, jump, open, onTake }
       {!data.sources.length && <small>{zh ? '没有附带资料' : 'No sources included'}</small>}
       {data.sources.map(item => <div className="group-context-card" key={item.n}>
         <button className="lab-link" disabled={!item.id} onClick={() => open(item)}>[{item.n}] {item.title || missing}</button>
-        <small>{[item.memory ? (zh ? '小组记忆' : 'Group memory') : (zh ? '资料架' : 'Shelf'), item.cited ? (zh ? '已引用' : 'Cited') : (zh ? '未引用' : 'Not cited'), status(item)].filter(Boolean).join(' · ')}</small>
+        <small>{[item.memory ? (zh ? '小组记忆' : 'Group memory') : (zh ? '资料架' : 'Shelf'), term(item.via,zh), item.historical&&term(item.historical.kind,zh), item.cited ? (zh ? '已引用' : 'Cited') : (zh ? '未引用' : 'Not cited'), status(item)].filter(Boolean).join(' · ')}</small>
         {item.body && <p>{item.body}</p>}
+        {item.passages?.map((passage,i)=><p key={i} className="nh-passage">{passage}</p>)}
         <small>{zh ? '回答时版本' : 'Version at answer time'} · {item.version}</small>
       </div>)}
+      {data.graph&&<details><summary>{zh?'提供给助教的关系':'Relationships provided'} · {data.graph.edges.length}</summary>
+        <Relations data={data.graph} {...{zh,jump,open}}/></details>}
       {onTake && <button className="lab-button lab-button--dark" onClick={handoff}>{zh ? '预览工作台简报' : 'Review workspace brief'}</button>}
     </div>}
   </Dialog>

@@ -28,13 +28,14 @@ function fakeProvider(calls) {
   }
 }
 
-async function fixture(t) {
+async function fixture(t, intelligence) {
   const root = await mkdtemp(join(tmpdir(), 'fantasy-groups-'))
   const dataDir = join(root, 'data')
   const calls = []
   const snapshots = []
-  const app = await createApplication({
-    mysql: await testMysql(),
+  const mysql=await testMysql()
+  const start = () => createApplication({
+    intelligence, mysql,
     root, dataDir, host: '127.0.0.1', port: 0, model: { apiKey: 'test' },
     runtime: {}, maxConcurrentRuns: 1, maxModelCalls: 5, maxTokens: 10000, maxOutputTokens: 1000,
     auth: { adminEmails: ['admin@example.com'], allowGuests: false },
@@ -43,7 +44,13 @@ async function fixture(t) {
     provider: fakeProvider(calls),
     linkSnapshot: async url => { snapshots.push(url); return { url, title: 'AKShare 文档', description: '开源的 Python 金融数据接口库', text: '日线行情接口的 adjust 参数：qfq 为前复权，hfq 为后复权。' } },
   })
-  const base = await app.listen(0)
+  let app=await start()
+  let base = await app.listen(0)
+  const restart=async()=>{
+    await app.close()
+    app=await start()
+    base=await app.listen(0)
+  }
   t.after(async () => { await app.close(); await rm(root, { recursive: true, force: true }) })
   const request = async (path, { cookie, body, method = body === undefined ? 'GET' : 'POST' } = {}) => {
     const response = await fetch(base + path, { method, headers: { ...(cookie ? { Cookie: cookie } : {}), ...(body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: body === undefined ? undefined : JSON.stringify(body) })
@@ -65,7 +72,7 @@ async function fixture(t) {
     }
     throw new Error('answer did not finish')
   }
-  return { base, request, sql, settle, calls, snapshots, ...people }
+  return { base, request, sql, settle, calls, snapshots, restart, ...people }
 }
 
 const APPLICATION = { name: '量化兴趣小组', slug: 'quant-lab', description: '从一个交易想法到一份可信的回测。', field: 'quant', tags: '量化，回测', visibility: 'public', agentName: '量化助教', agentInstructions: '优先引用资料架，涉及个股时说明不构成投资建议。' }
@@ -390,8 +397,8 @@ test('example groups are written once, with answers citing their own shelf', asy
   assert.ok(shelf.includes(answer.savedResourceId), 'the featured answer is on the shelf')
 })
 
-const workflow = async t => {
-  const c = await fixture(t)
+const workflow = async (t, intelligence) => {
+  const c = await fixture(t, intelligence)
   const group = await liveGroup(c)
   const api = (cookie, path, body, method) => c.request('/api/groups/quant-lab' + path, { cookie, body, method })
   await api(c.bob, '/members', {})
@@ -694,4 +701,260 @@ test('public text requires approval and author consent and is revocable and iner
   assert.notEqual(second.key,result.files[0].publication.key)
   await act(bob,8,'write',{body:'draft'})
   assert.equal((await fetch(base+'/showcase/quant-lab/'+result.id+'/'+second.key)).status,404)
+})
+
+async function intelligenceFixture(t,config={}) {
+  const inputs=[]
+  const ctx=await workflow(t,{base:'http://localhost:11434/v1',model:'test',embed:async input=>{
+    inputs.push(...input)
+    return input.map(x=>/deadline|submit artwork/.test(x)?[1,0]:[0,1])
+  },...config})
+  const settings={action:'save',vectors:true,graph:true,extract:true,model:'test',daily:200,floor:0.6}
+  const manage=(body,cookie=ctx.admin)=>ctx.request('/api/admin/lab-groups/intelligence',{cookie,body})
+  assert.equal((await manage(settings,ctx.bob)).status,403)
+  assert.equal((await manage(settings)).status,200)
+  const wait=async (failed=false)=>{
+    for (let i=0;i<160;i++) {
+      const {data}=await manage()
+      if (!data.jobs.some(j=>j.state==='pending')) {
+        if (!failed) assert.deepEqual(data.jobs,[])
+        return data
+      }
+      await new Promise(resolve=>setTimeout(resolve,20))
+    }
+    assert.fail('jobs did not drain')
+  }
+  const ask=async(body,extra={})=>{
+    const result=await ctx.api(ctx.bob,'/messages',{body:'@量化助教 '+body,standalone:true,...extra})
+    const id=result.data.answer.id
+    assert.equal((await ctx.settle('quant-lab',ctx.bob,id)).status,'done')
+    return (await ctx.api(ctx.bob,'/evidence/'+id)).data
+  }
+  const intel=(body,cookie=ctx.alice)=>ctx.api(cookie,'/intelligence',body)
+  return {...ctx,settings,inputs,manage,wait,ask,intel}
+}
+
+test('hybrid search isolates groups, private questions, invalidated versions and provider failures',async t=>{
+  const {api,admin,alice,bob,inputs,request,wait,manage,ask,settings}=await intelligenceFixture(t)
+  const n=(await api(alice,'/resources',{kind:'note',title:'Expo',body:'deadline Wednesday'})).data.resource
+  assert.equal((await wait()).indexed,1)
+  assert.equal((await ask('submit artwork?')).sources[0].via,'semantic')
+  assert.equal((await ask('deadline')).sources[0].via,'hybrid')
+  const count=inputs.length
+  assert.deepEqual((await ask('submit artwork?',{private:true})).sources,[])
+  assert.equal(inputs.length,count)
+  const other=(await request('/api/groups',{cookie:bob,body:{...APPLICATION,slug:'other-lab'}})).data.group
+  await request('/api/admin/lab-groups/'+other.id,{cookie:admin,body:{action:'approve'},method:'PATCH'})
+  await request('/api/groups/other-lab/resources',{cookie:bob,body:{kind:'note',title:'Expo',body:'deadline unrelated group'}})
+  await wait()
+  assert.deepEqual((await ask('submit artwork?')).sources.map(s=>s.id),[n.id])
+  await api(alice,'/memory/'+n.id,{enabled:true,version:n.version})
+  await api(alice,'/memory/'+n.id,{enabled:false,version:n.version})
+  assert.deepEqual((await ask('deadline')).sources,[])
+  assert.equal((await ask('previous deadline')).sources[0].historical.kind,'removed')
+  await api(alice,'/resources/'+n.id,{body:'lighting',version:n.version},'PATCH')
+  await wait()
+  assert.deepEqual((await ask('submit artwork?')).sources,[])
+  await manage({...settings,daily:1})
+  assert.equal((await ask('lighting')).sources[0].via,'keyword')
+  await manage({action:'clear'})
+  assert.equal((await manage()).data.indexed,0)
+  assert.equal((await ask('lighting')).sources[0].via,'keyword')
+})
+
+test('source-grounded suggestions require approval, are idempotent and lose deleted evidence',async t=>{
+  const {api,alice,bob,carol,intel,wait,calls,ask}=await intelligenceFixture(t)
+  assert.equal((await intel({action:'graph'},carol)).status,403)
+  const secret=(await api(bob,'/messages',{body:'do not keep',private:true})).data
+  await wait()
+  assert.equal((await intel({action:'suggest',ids:[secret.message.id]})).status,409)
+  const msg=(await api(bob,'/messages',{body:'We decided on a blue theme.'})).data.message
+  const suggestion={category:'decision',body:'Use blue',evidence:[{id:'m0',quote:'blue theme'}]}
+  calls.answer=JSON.stringify({items:[suggestion,{...suggestion,body:'Fake',evidence:[{id:'m0',quote:'absent'}]}]})
+  for(let i=0;i<2;i++) {
+    assert.equal((await intel({action:'suggest',ids:[msg.id]},bob)).status,200)
+    await wait()
+  }
+  assert.deepEqual((await intel(undefined,bob)).data.pending,[])
+  const {pending}= (await intel()).data
+  assert.equal(pending.length,1)
+  assert.deepEqual((await api(bob,'/memory')).data.items,[])
+  const approve={action:'accept',id:pending[0].id}
+  assert.equal((await intel(approve,bob)).status,403)
+  assert.equal((await intel(approve)).status,200)
+  assert.equal((await intel(approve)).status,409)
+  const memory=(await api(bob,'/memory')).data.items[0]
+  assert.equal(memory.body,'Use blue')
+  const explore=async()=> (await intel({action:'graph',root:'note:'+memory.id},bob)).data
+  assert.ok((await explore()).edges.some(e=>e.kind==='basedOn'))
+  calls.answer='blue [1]'
+  assert.ok((await ask('why blue?')).graph.nodes.some(n=>n.message===msg.id))
+  await api(bob,'/messages/'+msg.id,undefined,'DELETE')
+  const after=await explore()
+  assert.ok(after.nodes.find(n=>n.resource===memory.id).needsReview)
+  assert.ok(!JSON.stringify(after).includes('blue theme'))
+  assert.ok(!(await ask('why blue?')).graph.nodes.some(n=>n.message===msg.id))
+})
+
+test('automatic extraction starts at opt-in, ignores AI and private turns, retries with live evidence only',async t=>{
+  const {api,alice,bob,intel,wait,calls,manage,settle}=await intelligenceFixture(t)
+  await api(alice,'/messages',{body:'before opt-in'})
+  assert.equal((await intel({action:'auto',enabled:true},bob)).status,403)
+  assert.ok((await intel({action:'auto',enabled:true})).data.auto)
+  const hidden=(await api(bob,'/messages',{body:'private text',private:true})).data
+  await settle('quant-lab',bob,hidden.answer.id)
+  const first=(await api(bob,'/messages',{body:'Start Sunday.'})).data.message
+  for(let i=1;i<=19;i++) await api(i%2?alice:bob,'/messages',{body:'update '+i})
+  assert.equal((await wait(true)).jobs[0].state,'failed')
+  const data=JSON.parse(calls.at(-1).messages[1].content)
+  assert.equal(data.length,20)
+  assert.equal(data[0].body,first.body)
+  calls.answer=JSON.stringify({items:[{category:'progress',body:'Start Sunday.',evidence:[{id:'m0',quote:'Sunday'}]}]})
+  await manage({action:'retry'})
+  await wait()
+  assert.equal((await intel()).data.pending.length,1)
+  await api(bob,'/messages/'+first.id,undefined,'DELETE')
+  assert.equal((await intel()).data.pending.length,0)
+})
+
+test('live graph resolves references, reassignment and version restore without exposing file bodies',async t=>{
+  const {api,alice,bob,intel,manage,settings,ask}=await intelligenceFixture(t)
+  const note=(await api(alice,'/resources',{kind:'note',title:'Expo',body:'Exhibit'})).data.resource
+  const project=(await api(alice,'/projects',{action:'create',title:'Expo'})).data
+  let revision=1
+  const act=async(cookie,action,extra)=>{
+    const r=await api(cookie,'/projects/'+project.id,{action,revision:revision++,...extra})
+    assert.equal(r.status,200)
+    return r.data
+  }
+  const taskId=(await act(alice,'task',{title:'Revise',noteId:note.id,noteVersion:note.version})).tasks[0].id
+  const graph=async()=> (await intel({action:'graph',root:'task:'+taskId})).data
+  await act(bob,'claim',{taskId})
+  const old=(await graph()).edges.find(e=>e.kind==='assignedTo')
+  assert.ok(old)
+  assert.ok((await ask('Who handles Expo?')).graph.edges.some(e=>e.key===old.key))
+  await act(bob,'release',{taskId})
+  await act(alice,'claim',{taskId})
+  assert.notEqual((await graph()).edges.find(e=>e.kind==='assignedTo').to,old.to)
+  const file={taskId,name:'post.md',body:'member draft'}
+  await act(bob,'write',file)
+  await act(alice,'restore',{...file,version:1})
+  const result=await graph()
+  for(const k of ['includes','assignedTo','references','restoredFrom','implements','writtenBy']) assert.ok(result.edges.some(e=>e.kind===k),k)
+  assert.ok(!JSON.stringify(result).includes('member draft'))
+  await manage({...settings,graph:false})
+  assert.equal((await intel({action:'graph'})).status,400)
+  assert.equal((await ask('Who handles Expo?')).graph,undefined)
+})
+
+test('20 bilingual project questions gain verifiable two-hop paths only when graph is enabled',async t=>{
+  const {api,alice,bob,ask,manage,settings,sql}=await intelligenceFixture(t)
+  const names=['News','Gallery','Catalog','Audio','Notes','展览','讲座','海报','周报','归档']
+  const cases=[]
+  for(const name of names) {
+    const project=(await api(alice,'/projects',{action:'create',title:name})).data
+    const path='/projects/'+project.id
+    const task=(await api(alice,path,{action:'task',revision:1,title:name+' layout'})).data.tasks[0]
+    await api(bob,path,{action:'claim',revision:2,taskId:task.id})
+    const file=name+'.md'
+    await api(alice,path,{action:'write',revision:3,taskId:task.id,name:file,body:'Draft'})
+    cases.push([name+' 谁在负责？','assignedTo','周屿'],['Which file implements '+name+'?', 'implements',file])
+  }
+  for (const graph of [false,true]) {
+    await manage({...settings,graph,vectors:false})
+    for (const [q,kind,expected] of cases) {
+      const answer=await ask(q)
+      if (!graph) {assert.equal(answer.graph,undefined);continue}
+      assert.ok(answer.graph.edges.some(e=>e.kind===kind && answer.graph.nodes.some(n=>
+        n.id===(kind==='implements'?e.from:e.to) && n.label.startsWith(expected))),q)
+    }
+    // The next batch represents the following minute in this disposable fixture.
+    await api(bob,'/members/me',undefined,'DELETE')
+    assert.equal((await api(bob,'/intelligence',{action:'graph'})).status,403)
+    await api(bob,'/members',{})
+    await sql("UPDATE lab_group_messages SET created_at='2000-01-01T00:00:00.000Z'")
+  }
+})
+
+test('memory review merges only the selected version and preserves its audit trail',async t=>{
+  const {api,alice,bob,intel,wait,calls}=await intelligenceFixture(t)
+  const n=(await api(alice,'/resources',{kind:'note',title:'Deadline',body:'周三提交'})).data.resource
+  await api(alice,'/memory/'+n.id,{enabled:true,version:n.version})
+  const msg=(await api(bob,'/messages',{body:'决定改为周五提交'})).data.message
+  calls.answer=JSON.stringify({items:[{category:'decision',body:'周五提交',evidence:[{id:'m0',quote:'周五提交'}]}]})
+  await intel({action:'suggest',ids:[msg.id]})
+  await wait()
+  const item=(await intel()).data.pending[0]
+  assert.equal(item.matches[0].conflict,true)
+  const merge={action:'merge',id:item.id,previous:n.id,body:'截止日期变更为周五'}
+  assert.equal((await intel({...merge,version:'stale'})).status,409)
+  assert.equal((await intel({...merge,version:n.version})).status,200)
+  const [active]=(await api(alice,'/memory')).data.items
+  assert.equal(active.replaces,n.id)
+  assert.equal(active.body,merge.body)
+  const view=(await intel({action:'graph',root:'note:'+active.id})).data
+  assert.ok(view.edges.some(e=>e.kind==='supersedes' && e.to==='note:'+n.id))
+  await api(alice,'/resources/'+n.id,undefined,'DELETE')
+  assert.ok(!(await intel({action:'graph',root:'note:'+active.id})).data.edges.some(e=>e.kind==='supersedes'))
+})
+
+test('OpenAI-compatible embeddings handle provider errors and model dimension changes',async t=>{
+  const {createServer}=await import('node:http')
+  let mode='success',count=0
+  const server=createServer(async (req,res)=>{
+    assert.equal(req.url,'/v1/embeddings')
+    let body=''
+    for await (const piece of req) body+=piece
+    const {input,model}=JSON.parse(body)
+    assert.equal(model,'test')
+    count++
+    if (mode==='error') {res.writeHead(503);res.end();return}
+    res.setHeader('content-type','application/json')
+    res.end(JSON.stringify({data:input.map((v,index)=>({index,embedding:mode==='new'?[1,0,0]:[1,0]})),usage:{total_tokens:10}}))
+  })
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
+  t.after(()=>server.close())
+  const {api,alice,wait,ask,manage}=await intelligenceFixture(t,{base:'http://127.0.0.1:'+server.address().port+'/v1',embed:null})
+  await api(alice,'/resources',{kind:'note',title:'Deadline',body:'Wednesday'})
+  assert.equal((await wait()).tokens,10)
+  assert.equal((await ask('Submit artwork')).sources[0].via,'semantic')
+  mode='error'
+  assert.equal((await ask('Wednesday')).sources[0].via,'keyword')
+  mode='new'
+  assert.deepEqual((await ask('Submit artwork')).sources,[])
+  await manage({action:'rebuild'})
+  await wait()
+  assert.equal((await ask('Submit artwork')).sources[0].via,'semantic')
+  assert.equal(count,6)
+})
+
+test('restart resumes a partially indexed document and preserves reviewed memory', async t=>{
+  const {api,alice,bob,restart,manage,settings,wait}=await intelligenceFixture(t)
+  await manage({...settings,daily:1})
+  const n=(await api(alice,'/resources',{kind:'note',title:'Deadline',body:'Friday'})).data.resource
+  await api(alice,'/memory/'+n.id,{version:n.version,enabled:true})
+  await wait()
+  await api(alice,'/resources',{kind:'note',title:'Book',body:'a'.repeat(12000)})
+  await manage({...settings,daily:2})
+  for(let i=0;i<100&&(await manage()).data.indexed<17;i++) await new Promise(resolve=>setTimeout(resolve,20))
+  assert.equal((await manage()).data.indexed,17)
+  await restart()
+  assert.equal((await api(bob,'/memory')).data.items[0].id,n.id)
+  await manage(settings)
+  const report=await wait()
+  assert.equal(report.indexed,21)
+  assert.equal(report.calls,3)
+})
+
+test('reject invented quotes, private preferences, jokes and unsupported decisions', async()=>{
+  const {validateSuggestions}=await import('../server/memory-suggestions.js')
+  const parse=(source,quote=source)=>validateSuggestions(JSON.stringify({items:[{
+    body:'A decision',evidence:[{id:'m0',quote}],category:'decision',
+  }]})+'}',[{id:'m0',body:source}])
+  for (const source of ['I prefer green','我个人喜欢蓝色','开玩笑的','just kidding','我们没有达成一致']) assert.deepEqual(parse(source),[])
+  assert.deepEqual(parse('我们决定周五提交','周三'),[])
+  assert.equal(parse('我提议推迟到周五，怎么样？')[0].category,'question')
+  assert.equal(parse('We agreed on Friday.')[0].category,'decision')
+  assert.equal(parse('本周已经交付')[0].category,'progress')
+  assert.throws(()=>validateSuggestions('{"items":[',[]))
 })

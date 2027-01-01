@@ -22,7 +22,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm test
-      - run: npm install --no-save --package-lock=false playwright-core@1.51.1 && node scripts/check-demo.mjs
+      - run: npm install --no-save --package-lock=false playwright-core@1.51.1 && node scripts/check-demo.mjs && node scripts/check-intelligence.mjs
   core:
     runs-on: ubuntu-latest
     timeout-minutes: 20

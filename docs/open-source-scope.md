@@ -1,4 +1,4 @@
-# NeoHub 0.4.0 · 功能与发布检查
+# NeoHub 0.5.0 · 功能与发布检查
 
 ## 从创作到复用
 
@@ -9,6 +9,7 @@
 | 绘画 | 输入框中的画图按钮 | `ComposerDraw`、`ImageRun`、`server/image-gen.js`、`server/image-tasks.js` | 选比例、画质、张数和风格，支持生成、参考图编辑、预览、下载和自动归档 |
 | 资料库 | `/library` 与对话中的资料选择器 | `LibraryView`、`LibraryPicker`、`server/library.js` | 聊天、Build 和图片产物可查找、预览并带回新对话。桌面端另可关联本机文件及目录 |
 | 兴趣小组 | `/groups`、小组分享链接 | `LabGroups`、`LabGroupRoom`、`server/lab-groups.js` | 保留公开预览、私密邀请、申请审核、成员权限、消息、资料架、助教及引用。个人资料库与小组资料架分别管理 |
+| 小组智能 | 小组记忆、知识图谱、回答上下文 | `server/group-intelligence.js`、`GroupIntelligence` | [配置与验收](group-intelligence.md#中文) |
 
 ## 复现小组协作
 

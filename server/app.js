@@ -207,7 +207,7 @@ async function startApplication(config, database, { suppliedRuntime, suppliedPro
   const gateway = await createModelGateway({ provider, maxCalls: config.maxModelCalls, maxTokens: config.maxTokens, maxOutputTokens: config.maxOutputTokens })
   const clientApi = createClientApi({ identity, provider, gateway, tokenQuota, imageProvider, imageConfig: config.image })
   // On the desktop, groups live in the cloud and their routes are forwarded there (cloud-proxy.js).
-  const labGroups = createLabGroups({ db: database, dataDir: config.dataDir, provider, tokenQuota, skills: skillService, model: config.labGroups?.model || '', seed: config.labGroupSeeds === true, ...(linkSnapshot ? { snapshot: linkSnapshot } : {}) })
+  const labGroups = createLabGroups({ intelligence: desktop ? {} : config.intelligence, db: database, dataDir: config.dataDir, provider, tokenQuota, skills: skillService, model: config.labGroups?.model || '', seed: config.labGroupSeeds === true, ...(linkSnapshot ? { snapshot: linkSnapshot } : {}) })
   const analytics = createAnalytics(database, { identity, trustProxy: Boolean(config.trustProxy) })
   const runtime = suppliedRuntime || (await import('./agent/ccb-runtime.js')).createCcbRuntime(config.runtime)
   const active = new Map()

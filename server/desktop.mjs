@@ -20,7 +20,7 @@ await mkdir(workspaceRoot, { recursive: true })
 // The device has its own runtime, and gets all provider access via the signed-in server.
 const base = loadConfig({ env: { ...process.env, NEOHUB_DB: 'local', LLMKEY: '', llmkey: '', MODEL_CROSS_KEY: '', IMAGE_API_KEY: '', SEEDUPLEX_API_KEY: '' } })
 const config = {
-  ...base,
+  ...base, intelligence: {},
   dataDir, workspaceRoot, host: '127.0.0.1', port: 0,
   cloud: { url: cloudUrl, token: token || '', onAuth: auth => send({ auth }) },
   // Nothing provider-side lives on the desktop: no model key, no voice key.

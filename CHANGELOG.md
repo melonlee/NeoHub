@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0
+
+- Added opt-in hybrid retrieval, evidence-backed memory suggestions and a member-only knowledge graph on Web and macOS.
+- Added instance controls for model selection, thresholds, budgets, retries and index maintenance. Back up before migrating SQLite or MySQL. No separate vector store is required.
+- 新增语义检索、待审核记忆建议和小组知识图谱。后台可独立开关、配置用量、重建索引。升级前备份数据库。
+- [Setup and verification · 配置与验证](docs/group-intelligence.md)
+
 ## 0.4.0
 
 - Added four specialist assistants, ten bilingual template pairs and local gallery, research and development walkthroughs.

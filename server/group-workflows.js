@@ -216,5 +216,5 @@ export function createGroupWorkflows({
     }
     fail(404, 'NOT_FOUND', 'Not found')
   }
-  return { request, importTemplate, revise }
+  return { request, importTemplate, revise, note }
 }

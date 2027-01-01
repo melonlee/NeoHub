@@ -14,6 +14,17 @@ const demoProvider = scenario => ({
   resolveModel:async () => 'Demo',
   async completion({ messages }) {
     const prompt = messages.at(-1).content
+    if (messages[0].content.startsWith('Extract group memory suggestions.')) {
+      const items=JSON.parse(prompt).filter(m=>m.body.includes('周五')||m.body.includes('Friday')).map(m=>({
+        category:'decision',body:m.body.includes('周五')?'画展征稿截止时间延至周五。':'Gallery submissions close on Friday.',
+        evidence:[{id:m.id,quote:m.body}],
+      }))
+      return Response.json({choices:[{message:{content:JSON.stringify({items})}}]})
+    }
+    if (/什么时候交画|send my painting/.test(prompt)) {
+      const ref=prompt.match(/\[(\d+)\]《(?:征稿日程|Submission schedule)/)?.[1]
+      return Response.json({choices:[{message:{content:(prompt.includes('什么时候交画')?'请在周五前提交画作。':'Please submit your artwork by Friday.')+(ref?' ['+ref+']':'')}}]})
+    }
     const citation = prompt.match(/\[(\d+)\]《参展指南/)?.[1]
     const answer = /Summarize only decisions/.test(messages[0].content)
       ? JSON.stringify([{ kind:'decision',source:1,text:scenario?.note || '按参展指南准备展页。Follow the exhibition guidelines.' }])
@@ -23,7 +34,7 @@ const demoProvider = scenario => ({
   },
 })
 
-export async function startDemo(key='starlight') {
+export async function startDemo(key='starlight', language='') {
   if (key !== 'starlight' && !Object.hasOwn(cases,key)) throw new Error('Choose starlight, papers or builders')
   const scenario = cases[key]
   const provider = demoProvider(scenario)
@@ -32,6 +43,9 @@ export async function startDemo(key='starlight') {
   const config = loadConfig({ root:temp, env:{ FANTASY_ALLOW_GUESTS:'0' } })
   config.root = fileURLToPath(new URL('../../',import.meta.url))
   config.demo = true
+  // Deterministic offline fixtures. Never send demo data to a real service.
+  config.intelligence={base:'http://localhost/v1',model:'demo-embedding',chat:'Demo',chatBase:'http://localhost/v1',
+    embed:async inputs=>inputs.map(text=>/征稿日程|什么时候交画|Submission schedule|send my painting/.test(text)?[1,0]:[0,1])}
   const email = 'mia@example.test', password = randomUUID()
   let app
   const close = async () => {
@@ -67,7 +81,7 @@ export async function startDemo(key='starlight') {
       return {url,email,password,close,temp}
     }
     await post('groups/starlight/resources', { kind:'note',title:'参展指南 · Gallery guidelines',body:'点击星星显示画作、署名和一句故事，可以使用笔名。Click a star for the artwork, credit and story. Pen names are welcome.' },cookie)
-    await post('groups/starlight/messages',{ body:'按参展指南做第一版吧。试试问 @ Nova 点击星星后展示什么？ Ask Nova about the gallery guidelines.' },lin.cookie)
+    await post('groups/starlight/messages',{ body:language==='en'?'Let’s plan our opening. When should artists send their work?':language==='zh'?'准备办展了，什么时候收齐画作？':'按参展指南做第一版吧。试试问 @ Nova 点击星星后展示什么？ Ask Nova about the gallery guidelines.' },lin.cookie)
     return { url,email,password,close,temp }
   } catch (error) { await close(); throw error }
 }
