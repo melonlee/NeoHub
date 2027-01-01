@@ -498,3 +498,92 @@ test('group templates include only selected notes and imports require review', a
   assert.equal(imported.data.sections[0].resources[0].summary, '可以公开')
   assert.equal((await request('/api/groups/second-group', { cookie:alice })).status, 404)
 })
+
+test('reviewed memory survives unrelated questions, expires on edit and stays out of unconfirmed answers', async t => {
+  const fx = await fixture(t)
+  const { request, alice, bob, carol, calls, settle } = fx
+  await liveGroup(fx)
+  const call = (cookie, path, body, method) => request('/api/groups/quant-lab/' + path, { cookie, body, method })
+  await call(bob, 'members', {})
+  const note = (await call(alice, 'resources', { kind: 'note', title: '截止时间', body: '星期三前发给编辑' })).data.resource
+  const path = 'memory/' + note.id
+  const pin = { enabled: true, version: note.version }
+  assert.equal((await call(bob, path, pin)).status, 403)
+  assert.equal((await call(carol, 'memory')).status, 403)
+  assert.equal((await call(alice, path, pin)).data.items[0].reviewer, '林舟')
+  const ask = async () => {
+    const { data } = await call(bob, 'messages', { body: '@量化助教 how do we handle the schedule?', standalone: true })
+    await settle('quant-lab', bob, data.answer.id)
+    return 'evidence/' + data.answer.id
+  }
+  const first = await ask()
+  assert.match(calls.at(-1).messages[1].content, /小组记忆.*\n星期三前发给编辑/)
+  assert.equal((await call(carol, first)).status, 403)
+  const { sources, turns } = (await call(bob, first)).data
+  assert.equal(turns.length, 0)
+  assert.ok(sources[0].memory && sources[0].cited)
+  assert.equal(sources[0].version, note.version)
+  await call(alice, path, { ...pin, enabled: false })
+  assert.ok((await call(bob, first)).data.sources[0].released)
+  await ask()
+  assert.doesNotMatch(calls.at(-1).messages[1].content, /星期三|小组记忆/)
+  await call(alice, path, pin)
+  const next = (await call(alice, 'resources/' + note.id, { version: note.version, body: '星期四前交付' }, 'PATCH')).data.resource
+  assert.equal((await call(bob, 'memory')).data.items.length, 0)
+  assert.equal((await call(alice, path, pin)).status, 409)
+  const stale = (await call(bob, first)).data.sources[0]
+  assert.ok(stale.stale)
+  assert.equal(stale.body, undefined)
+  await call(alice, path, { ...pin, version: next.version })
+  await call(alice, 'resources/' + note.id, undefined, 'DELETE')
+  assert.ok((await call(bob, first)).data.sources[0].unavailable)
+  assert.deepEqual((await call(alice, 'memory')).data.items, [])
+  for (let i = 1; i <= 6; i++) {
+    const { data: { resource } } = await call(alice, 'resources', { kind: 'note', title: '约定' + i, body: '字'.repeat(i === 6 ? 601 : 600) })
+    const response = await call(alice, 'memory/' + resource.id, { enabled: true, version: resource.version })
+    if (i <= 4) assert.equal(response.data.items.length, i)
+    else assert.equal(response.data.error.code, i === 5 ? 'MEMORY_LIMIT' : 'MEMORY_TOO_LONG')
+  }
+})
+
+test('ambiguous instructions wait before posting or charging, and a chosen thread excludes other discussions and private pairs', async t => {
+  const fx = await fixture(t)
+  await liveGroup(fx)
+  const { request, alice, bob, calls, settle, sql } = fx
+  const call = (cookie, path, body, method) => request('/api/groups/quant-lab/' + path, { cookie, body, method })
+  await call(bob, 'members', {})
+  const send = async (cookie, body, extra) => (await call(cookie, 'messages', { body, ...extra })).data
+  const secret = await send(bob, '只有自己知道的私密要求', { private: true })
+  await settle('quant-lab', bob, secret.answer.id)
+  assert.equal((await call(alice, 'evidence/' + secret.answer.id)).status, 404)
+  assert.equal((await call(bob, 'messages', { body: 'public reply', replyTo: secret.message.id })).status, 404)
+  const root = (await send(alice, '蓝色封面旧方案')).message
+  await send(alice, '另一个项目用红色封面')
+  const size = async () => (await call(bob, 'messages')).data.messages.length
+  const count = await size()
+  for (const phrase of ['把这个改一下', 'revise it']) {
+    const pending = await send(bob, '@量化助教 ' + phrase)
+    assert.equal(pending.clarification.choices[1].id, root.id)
+    assert.doesNotMatch(JSON.stringify(pending), /私密/)
+    assert.equal(await size(), count)
+    assert.equal(calls.length, 1)
+  }
+  await sql('UPDATE lab_groups SET last_seq=last_seq+40 WHERE slug=?', 'quant-lab')
+  for (let i = 1; i <= 40; i++) await sql(`INSERT INTO lab_group_messages(id,group_id,seq,rev,kind,body,created_at)
+    SELECT ?,id,last_seq-?,last_seq-?,'user',?,updated_at FROM lab_groups WHERE slug=?`,
+    'discussion-' + i, 40 - i, 40 - i, '无关话题' + i, 'quant-lab')
+  const follow = (await send(alice, '用第二版标题', { replyTo: root.id })).message
+  const result = await send(bob, '@量化助教 把这个改一下', { replyTo: follow.id })
+  await settle('quant-lab', bob, result.answer.id)
+  const prompt = calls.at(-1).messages[1].content
+  assert.match(prompt, /蓝色封面旧方案.*用第二版标题/)
+  assert.doesNotMatch(prompt, /无关话题|红色封面|私密/)
+  const url = 'evidence/' + result.answer.id
+  const context = (await call(alice, url)).data
+  assert.equal(context.mode, 'thread')
+  assert.deepEqual(context.turns.map(row => row.id), [root.id, follow.id])
+  await call(alice, 'messages/' + root.id, undefined, 'DELETE')
+  assert.deepEqual((await call(bob, url)).data.turns[0], { unavailable: true })
+  await call(alice, 'messages/' + result.answer.id, undefined, 'DELETE')
+  assert.equal((await call(bob, url)).status, 404)
+})

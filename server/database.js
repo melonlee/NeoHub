@@ -279,6 +279,20 @@ const MIGRATIONS = [
       );
     `)
   }],
+  ['neohub-group-context-v1', db => {
+    db.exec(`
+      CREATE TABLE lab_group_memory (
+        resource_id TEXT PRIMARY KEY REFERENCES lab_group_resources(id) ON DELETE CASCADE,
+        group_id TEXT NOT NULL REFERENCES lab_groups(id) ON DELETE CASCADE,
+        version TEXT NOT NULL, confirmed_by TEXT NOT NULL, confirmed_at TEXT NOT NULL
+      );
+      CREATE INDEX lab_memory_group ON lab_group_memory(group_id, confirmed_at);
+      CREATE TABLE lab_answer_context (
+        message_id TEXT PRIMARY KEY REFERENCES lab_group_messages(id) ON DELETE CASCADE,
+        context_json TEXT NOT NULL
+      );
+    `)
+  }],
 ]
 
 function migrate(db) {

@@ -343,3 +343,22 @@ export const baseline = [
     FOREIGN KEY(group_id,user_id) REFERENCES lab_group_members(group_id,user_id) ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin`,
 ]
+
+// Version 2 adds references to reviewed notes and an input manifest per answer.
+export const groupContext = [
+  `CREATE TABLE IF NOT EXISTS lab_group_memory (
+    resource_id VARCHAR(128) PRIMARY KEY,
+    group_id VARCHAR(128) NOT NULL,
+    version VARCHAR(128) NOT NULL,
+    confirmed_by VARCHAR(128) NOT NULL,
+    confirmed_at VARCHAR(32) NOT NULL,
+    INDEX lab_memory_group(group_id, confirmed_at),
+    FOREIGN KEY (resource_id) REFERENCES lab_group_resources(id) ON DELETE CASCADE,
+    FOREIGN KEY (group_id) REFERENCES lab_groups(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin`,
+  `CREATE TABLE IF NOT EXISTS lab_answer_context (
+    message_id VARCHAR(128) PRIMARY KEY,
+    context_json LONGTEXT NOT NULL,
+    FOREIGN KEY (message_id) REFERENCES lab_group_messages(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin`,
+]

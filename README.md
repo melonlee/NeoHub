@@ -16,11 +16,15 @@ NeoHub gives your group a chat and a shared shelf of references. Each member get
 
 ## Technical architecture
 
-![Web, macOS and Admin share a Node.js API. Build sends voice tasks to the CC agent core and receives progress and files.](docs/media/en/architecture.webp)
+![Groups clarify references, select threads and reviewed memory, and track sources. Members can take a brief into Claude Code Best for file tasks.](docs/media/en/architecture.webp)
 
 **Where does work run?** Web runs the agent and keeps workspace files on the server. On macOS, Electron starts a local Node.js process, so tasks and files stay on the Mac. Both clients use the self-hosted server for accounts, group references, model access and quotas. The server can store its data in [MySQL](docs/mysql.md).
 
-**How does the CC agent core work?** Chat and Build use the same [runtime adapter](docs/runtime-adapter.md) for file tasks. Setup builds CCB separately with Bun. The adapter starts it as a Node.js subprocess and exchanges instructions, session events and permission requests over `stream-json`. The agent calls the model gateway with a per-run token. The workspace streams progress over SSE and saves generated files to the Library for reuse.
+**What does the assistant remember?** Reply to a message to focus on up to six public turns in that thread. Otherwise the assistant uses up to eight recent public turns. Managers can confirm up to four short shelf notes as group memory, each limited to 600 characters. Editing a note requires reconfirmation. Removing it from memory leaves the note searchable.
+
+**What if people disagree?** The prompt distinguishes member suggestions, assistant replies and confirmed notes. For short references like “Revise this one,” NeoHub keeps the draft unsent and asks you to select a message or clarify. More complex conflicts rely on the model asking a follow-up and need human review.
+
+**How does the CC agent core work?** Chat and Build use the same [runtime adapter](docs/runtime-adapter.md) for file tasks. Setup builds **Claude Code Best (CCB)** separately with Bun. The adapter starts it as a Node.js subprocess and exchanges instructions, session events and permission requests over `stream-json`. The agent calls the model gateway with a per-run token. The workspace streams progress over SSE and saves generated files to the Library for reuse.
 
 ### Real-time voice in Build
 
@@ -39,6 +43,16 @@ The Starlight Gallery team wants each star on its website to open a work of art.
 Select a citation to check the [original passage](docs/media/en/citation.webp). A notice flags later edits. Choose **Continue in workspace** to review the excerpt before using it in a Chat draft or a Build file task.
 
 ![Review the answer and sources before continuing](docs/media/en/handoff.webp)
+
+### Which version should Nova revise?
+
+The blue version reveals a painting when you click a star. The orange one shows everything at once. When Mia says “@Nova Revise this one,” she can pick the blue version before sending. **Answer context** shows her question, the selected thread, the sources Nova received and which versions it cited.
+
+| Pick the target before sending | Check the answer against its sources |
+| --- | --- |
+| ![Selecting a public message about the blue version](docs/media/en/clarify.webp) | ![Reviewing the thread, confirmed memory and source version](docs/media/en/context.webp) |
+
+Choose **Review workspace brief** to edit the question, selected thread, answer, active memories and citations before taking them into Chat or Build. Unrelated recent messages stay out. New answers store a context record with references to messages and source versions. NeoHub checks access and freshness again when you open it. Private exchanges never become group memory automatically.
 
 <details>
 <summary>What if Mia wants to ask about using a pen name in private?</summary>
@@ -136,7 +150,17 @@ Set `LLM_BASE_URL` to the compatible API endpoint, `LLM_MODEL` to the model ID a
 | Draw and edit | `IMAGE_API_URL`, `IMAGE_API_KEY`, `IMAGE_MODEL`, `IMAGE_EDIT_MODEL` | Images generation and edits with Base64 responses. The edit model defaults to the generation model. |
 | Build voice | `SEEDUPLEX_API_KEY` | Seeduplex and microphone permission |
 
-Chat and Build file tasks need the agent runtime, Bun 1.3+ and the system sandbox. After reviewing [distribution](#distribution), run `npm run agent:setup`, then `npm run agent:smoke` to test the runtime with a mock provider. Repeat setup after moving the checkout.
+### Install Claude Code Best (CCB)
+
+The source archive includes the adapter, setup scripts and compatibility patches. Try `npm run demo` for scripted examples. Group answers use the language provider directly and drawing uses the image provider. Real file tasks in Chat and Build require a separate runtime.
+
+Read the [upstream education and research restriction](https://github.com/claude-code-best/claude-code/blob/77a7934e15d69da13879112ed7db695c9ee7a52a/README_EN.md#license) first. For eligible use, prepare Git, Bun 1.3+ and the system sandbox on the machine that runs tasks. After `npm ci`, run this in the project root.
+
+```sh
+npm run agent:prepare
+```
+
+The script fetches pinned revision `77a7934`, builds in `.runtimes/` and uses a mock model to exercise the real CCB process. It reads a file and writes and archives `result.json`. Look for `"status": "completed"`. This check needs no model key. Configure the model and restart the server. Repeat setup if you move the checkout. Run `npm run agent:smoke` to retest an existing installation. See the [adapter interface](docs/runtime-adapter.md) for other runtimes.
 
 ### Web and Mac
 

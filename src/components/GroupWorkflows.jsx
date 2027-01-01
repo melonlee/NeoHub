@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { CloseIcon } from '../icons'
-import { groupAction, listGroups, updateResource } from '../lib/groupsClient'
+import { getResource, groupAction, groupError, listGroups, updateResource } from '../lib/groupsClient'
 import './lab-groups.css'
 
 export function Dialog({ title, zh, onClose, children, wide }) {
@@ -18,13 +18,13 @@ export function Dialog({ title, zh, onClose, children, wide }) {
   </div>
 }
 
-function useAction() {
+function useAction(zh) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const run = async fn => {
     setError('')
     setBusy(true)
-    try { await fn() } catch (e) { setError(e.message) } finally { setBusy(false) }
+    try { await fn() } catch (e) { setError(groupError(e, zh ? 'zh' : 'en')) } finally { setBusy(false) }
   }
   return { busy, run, notice: error ? <p role="alert" className="lab-groups__error">{error}</p> : null }
 }
@@ -36,10 +36,10 @@ export function Handoff({ zh, group, source, onClose, onWork, pro }) {
   return <Dialog title={zh ? '带到个人工作台' : 'Continue in your workspace'} zh={zh} onClose={onClose}>
     <label className="lab-field"><span>{zh ? '确认要带走的摘录和来源' : 'Review the excerpt and sources'}</span>
       <textarea rows={8} value={prompt} onChange={e => setPrompt(e.target.value)} />
-      <small>{zh ? '可自由删改。Chat 只创建草稿，Build 只在你发起文件任务时附加摘录。' : 'Edit before continuing. Chat opens a draft. Build includes this excerpt with file tasks only.'}</small>
+      <small>{zh ? '可自由删改。请在 Chat 草稿末尾写下自己的任务。Build 只在你发起文件任务时附加摘录。' : 'Edit before continuing. Add your own task at the end of the Chat draft. Build includes this excerpt with file tasks only.'}</small>
     </label>
     <div className="group-actions">
-      <button className="lab-button lab-button--dark" disabled={!prompt.trim()} onClick={() => onWork(prompt, false, group.name)}>{zh ? '在 Chat 继续' : 'Continue in Chat'}</button>
+      <button className="lab-button lab-button--dark" disabled={!prompt.trim()} onClick={() => onWork([zh ? '小组摘录（仅作参考）' : 'Group excerpt (reference only)', prompt, zh ? '我的任务' : 'My task'].join('\n\n') + '\n', false, group.name)}>{zh ? '在 Chat 继续' : 'Continue in Chat'}</button>
       {pro && <button className="lab-button" disabled={!prompt.trim() || tooLong} onClick={() => onWork(prompt, true)}>Build</button>}
       {pro && tooLong && <small>{zh ? 'Build 摘录最多 4000 字' : 'Build accepts 4,000 characters'}</small>}
     </div>
@@ -51,7 +51,7 @@ export function NoteEditor({ resource, slug, zh, onSave }) {
   const [versions, setVersions] = useState(null)
   const [title, setTitle] = useState(resource.title)
   const [body, setBody] = useState(resource.body)
-  const { busy, run, notice } = useAction()
+  const { busy, run, notice } = useAction(zh)
   const save = () => run(async () => {
     const result = await updateResource(slug, resource.id, { title, body, version: resource.version })
     onSave({ ...resource, ...result.resource, body: body.trim(), passages: [] })
@@ -75,7 +75,7 @@ export function NoteEditor({ resource, slug, zh, onSave }) {
 
 export function Digest({ zh, slug, onClose, jump, open }) {
   const [data, setData] = useState(null)
-  const { busy, run, notice } = useAction()
+  const { busy, run, notice } = useAction(zh)
   const load = generate => run(async () => setData(await groupAction(slug, 'digest', { generate, en: !zh })))
   useEffect(() => { load(false) }, [slug])
   return <Dialog title={zh ? '小组简报' : 'Group digest'} zh={zh} onClose={onClose}>
@@ -100,7 +100,7 @@ export function Digest({ zh, slug, onClose, jump, open }) {
 
 export function TemplateExport({ zh, slug, sections, user, onClose }) {
   const [selected, setSelected] = useState([])
-  const { busy, run, notice } = useAction()
+  const { busy, run, notice } = useAction(zh)
   const notes = sections.flatMap(s => s.resources.filter(r => r.kind === 'note' && r.addedBy?.id === user.id && !r.submission && !r.excerpt))
   function save() {
     run(async () => {
@@ -121,7 +121,7 @@ export function TemplateExport({ zh, slug, sections, user, onClose }) {
 }
 
 export function TemplateImport({ zh, setForm, form }) {
-  const { run, notice } = useAction()
+  const { run, notice } = useAction(zh)
   const read = file => run(async () => {
     if (!file || file.size > 450000) throw new Error(zh ? '文件过大' : 'File too large')
     const v = JSON.parse(await file.text())
@@ -173,7 +173,7 @@ export function SubmitWork({ item, zh, onClose }) {
   const [slug, setSlug] = useState('')
   const [title, setTitle] = useState(item.title.slice(0,80))
   const [sent, setSent] = useState(false)
-  const { busy, run, notice } = useAction()
+  const { busy, run, notice } = useAction(zh)
   useEffect(() => {
     run(async () => {
       const [list, material] = await Promise.all([listGroups(), prepareCopy(item,zh)])
@@ -205,7 +205,7 @@ export function SubmitWork({ item, zh, onClose }) {
 export function ReviewWorks({ slug, zh, onClose }) {
   const [items, setItems] = useState(null)
   const [item, setItem] = useState(null)
-  const { busy, run, notice } = useAction()
+  const { busy, run, notice } = useAction(zh)
   useEffect(() => { run(async () => setItems((await groupAction(slug,'submissions')).items)) }, [slug])
   const review = action => run(async () => {
     await groupAction(slug,'submissions/' + item.id, { action })
@@ -223,6 +223,96 @@ export function ReviewWorks({ slug, zh, onClose }) {
         <button className="lab-button lab-button--dark" disabled={busy} onClick={() => review('approve')}>{zh ? '收进资料架' : 'Add to shelf'}</button>
         <button className="lab-button" disabled={busy} onClick={() => review('reject')}>{zh ? '退回并删除副本' : 'Reject and discard copy'}</button>
       </div>
+    </div>}
+  </Dialog>
+}
+
+export function GroupMemory({ slug, zh, manager, sections, onClose }) {
+  const [data, setData] = useState(null)
+  const [preview, setPreview] = useState(null)
+  const { busy, run, notice } = useAction(zh)
+  useEffect(() => { run(async () => setData(await groupAction(slug, 'memory'))) }, [slug])
+  const available = sections.flatMap(section => section.resources).filter(item =>
+    item.kind === 'note' && !item.art && !data?.items.some(row => row.id === item.id))
+  const update = (item, enabled) => run(async () => {
+    setData(await groupAction(slug, 'memory/' + encodeURIComponent(item.id), { enabled, version: item.version }))
+    setPreview(null)
+  })
+  const long = preview && [...preview.body].length > 600
+  return <Dialog title={zh ? '小组记忆' : 'Group memory'} zh={zh} onClose={onClose}>
+    <p>{zh ? '每次提问都会附上已确认的笔记，最多 4 条。修改后需重新确认。移除记忆会保留原笔记，仍可按问题检索。' : 'Up to four confirmed notes accompany each question. Edits need new confirmation. Removing a memory keeps its note searchable.'}</p>
+    {notice}
+    {data && <div className="group-flow">
+      {!data.items.length && <small>{zh ? '还没有确认的约定。' : 'No confirmed notes yet.'}</small>}
+      {data.items.map(item => <div key={item.id} className="group-context-card">
+        <strong>{item.title}</strong><p>{item.body}</p>
+        <small>{zh ? '确认人' : 'Confirmed by'} {item.reviewer} · {new Date(item.at).toLocaleDateString()}</small>
+        {manager && <button className="lab-link" disabled={busy} onClick={() => update(item, false)}>{zh ? '移除记忆' : 'Remove from memory'}</button>}
+      </div>)}
+      {manager && data.items.length < data.limit && <>
+        <label className="lab-field"><span>{zh ? '从资料架选择一条短笔记' : 'Choose a short shelf note'}</span>
+          <select disabled={busy} value={preview?.id || ''} onChange={e => {
+            const id = e.target.value
+            setPreview(null)
+            if (id) run(async () => setPreview((await getResource(slug, id)).resource))
+          }}>
+            <option value="">{zh ? '选择笔记，预览后确认' : 'Choose a note to review'}</option>
+            {available.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
+          </select>
+        </label>
+        {preview && <><pre>{preview.body}</pre>
+          {long && <small>{zh ? '请先整理为 600 字以内的短笔记。' : 'Shorten the note to 600 characters first.'}</small>}
+          <button className="lab-button lab-button--dark" disabled={busy || long} onClick={() => update(preview, true)}>{zh ? '确认为小组记忆' : 'Confirm as group memory'}</button>
+        </>}
+      </>}
+    </div>}
+  </Dialog>
+}
+
+export function AnswerContext({ slug, zh, message, onClose, jump, open, onTake }) {
+  const [data, setData] = useState(null)
+  const { run, notice } = useAction(zh)
+  useEffect(() => { run(async () => setData(await groupAction(slug, 'evidence/' + encodeURIComponent(message.id)))) }, [slug, message.id])
+  const missing = zh ? '已删除或不可见' : 'Deleted or unavailable'
+  const status = item => item.unavailable ? missing : item.stale ? (zh ? '版本已更新' : 'Version changed') : item.released ? (zh ? '已移除记忆' : 'Memory removed') : ''
+  const handoff = () => run(async () => {
+    const current = await groupAction(slug, 'evidence/' + encodeURIComponent(message.id))
+    if (JSON.stringify(current) !== JSON.stringify(data)) {
+      setData(current)
+      throw new Error(zh ? '上下文有更新，请重新核对。' : 'The context changed. Review it again.')
+    }
+    const memories = data.sources.filter(item => item.body).map(item => `[${item.n}] ${item.title} · ${item.body}`)
+    const refs = data.sources.filter(item => item.cited).map(item => [
+      '[' + item.n + ']', item.title, status(item), item.version,
+    ].filter(Boolean).join(' '))
+    const lines = [
+      data.question && (zh ? '问题 · ' : 'Question · ') + data.question,
+      ...(data.mode === 'thread' ? data.turns.filter(item => item.id).map(item => item.name + ' · ' + item.body) : []),
+      (zh ? '助教回答' : 'Assistant reply') + '\n' + message.body,
+      memories.length && (zh ? '小组记忆' : 'Group memory'), ...memories,
+      ...refs,
+    ]
+    onTake({ body: lines.filter(Boolean).join('\n\n') })
+  })
+  return <Dialog title={zh ? '回答上下文' : 'Answer context'} zh={zh} onClose={onClose}>
+    {notice}
+    {data && !data.available && <p>{zh ? '这条历史回答没有上下文记录。' : 'This older answer has no context record.'}</p>}
+    {data?.available && <div className="group-flow">
+      {data.question && <div className="group-context-card"><strong>{zh ? '本轮问题' : 'Question'}</strong>{data.question}</div>}
+      <strong>{data.mode === 'thread' ? (zh ? '指定回复链' : 'Selected reply thread') : (zh ? '近期公开对话' : 'Recent public messages')}</strong>
+      {!data.turns.length && <small>{zh ? '未附带历史消息' : 'No prior messages included'}</small>}
+      {data.turns.map((item, i) => item.id
+        ? <button key={item.id} className="lab-link" onClick={() => jump(item.id)}>{item.name} · {item.body}</button>
+        : <small key={i}>{missing}</small>)}
+      <strong>{zh ? '提供给助教的资料' : 'Sources sent to the assistant'}</strong>
+      {!data.sources.length && <small>{zh ? '没有附带资料' : 'No sources included'}</small>}
+      {data.sources.map(item => <div className="group-context-card" key={item.n}>
+        <button className="lab-link" disabled={!item.id} onClick={() => open(item)}>[{item.n}] {item.title || missing}</button>
+        <small>{[item.memory ? (zh ? '小组记忆' : 'Group memory') : (zh ? '资料架' : 'Shelf'), item.cited ? (zh ? '已引用' : 'Cited') : (zh ? '未引用' : 'Not cited'), status(item)].filter(Boolean).join(' · ')}</small>
+        {item.body && <p>{item.body}</p>}
+        <small>{zh ? '回答时版本' : 'Version at answer time'} · {item.version}</small>
+      </div>)}
+      {onTake && <button className="lab-button lab-button--dark" onClick={handoff}>{zh ? '预览工作台简报' : 'Review workspace brief'}</button>}
     </div>}
   </Dialog>
 }

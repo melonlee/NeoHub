@@ -71,3 +71,28 @@ if (withMysql) {
     finally { await restarted.close() }
   })
 }
+
+if (withMysql) {
+  test('an existing v1 installation upgrades without losing its users and can reopen', async () => {
+    const mysql = await testMysql()
+    const { default: driver } = await import('mysql2/promise')
+    const { baseline } = await import('../server/mysql/baseline.js')
+    const previous = await driver.createConnection(mysql)
+    try {
+      await previous.query('CREATE TABLE neohub_schema (version INT PRIMARY KEY, applied_at VARCHAR(32) NOT NULL)')
+      for (const sql of baseline) await previous.query(sql)
+      await previous.execute('INSERT INTO neohub_schema VALUES (1, ?)', [new Date().toISOString()])
+      await previous.execute('INSERT INTO users (id,display_name,created_at,updated_at) VALUES (?,?,?,?)',
+        ['existing', '旧账号', new Date().toISOString(), new Date().toISOString()])
+    } finally { await previous.end() }
+    for (let i = 0; i < 2; i++) {
+      const db = connectMysql(mysql)
+      try {
+        assert.equal(db.prepare('SELECT MAX(version) AS v FROM neohub_schema').get().v, 2)
+        assert.equal(db.prepare('SELECT display_name FROM users WHERE id = ?').get('existing').display_name, '旧账号')
+        assert.deepEqual(db.prepare('SELECT * FROM lab_answer_context').all(), [])
+        assert.deepEqual(db.prepare('SELECT * FROM lab_group_memory').all(), [])
+      } finally { db.close() }
+    }
+  })
+}

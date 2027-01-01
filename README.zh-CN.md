@@ -16,11 +16,15 @@ NeoHub 把小组讨论、个人创作和资料库放在同一个工作台。组�
 
 ## 技术架构
 
-![Web、macOS 和管理后台共用 Node.js 服务。Build 通过语音中继调用 CC 内核，工作区回传任务进度和文件。](docs/media/zh/architecture.webp)
+![小组先澄清指代，选择回复链和已确认的记忆，记录回答依据。审核摘录后，可交给 Claude Code Best 执行文件任务。](docs/media/zh/architecture.webp)
 
 **任务在哪里运行？** Web 在服务器上运行 Agent 并保存工作区文件。macOS 通过 Electron 启动本地 Node.js 进程，任务和文件留在 Mac。两端共用自托管服务的账号、小组资料架、模型网关和配额。服务端数据可存入 [MySQL](docs/mysql.md#中文部署说明)。
 
-**CC 内核如何执行任务？** Chat 和 Build 把文件任务交给同一个[运行时适配器](docs/runtime-adapter.md)。安装时用 Bun 构建 CCB。运行时，适配器启动 Node.js 子进程，用 `stream-json` 传递指令、恢复会话、处理工具授权。Agent 使用临时令牌访问模型网关。工作台通过 SSE 接收执行进度，生成的文件可从资料库再次使用。
+**助教记得什么？** 组员指定回复对象时，助教沿这条回复链读取最多 6 条公开消息。未指定时，它参考最近 8 条公开消息。管理员可以把资料架里的短笔记确认为「小组记忆」，最多 4 条，每条 600 字。修改笔记后需要重新确认。移除记忆会停止每轮附带，原笔记仍可按问题检索。
+
+**意见不一致时怎么办？** 成员建议、助教回答和已确认的约定分开传给模型。遇到「把这个改一下」这类简短指代，先保留草稿，请提问者选择消息或补充说明。复杂的版本冲突由助教根据提示追问，仍需人工核对。
+
+**CC 内核如何执行任务？** Chat 和 Build 把文件任务交给同一个[运行时适配器](docs/runtime-adapter.md)。安装时用 Bun 构建 **Claude Code Best（CCB）**。运行时，适配器启动 Node.js 子进程，用 `stream-json` 传递指令、恢复会话、处理工具授权。Agent 使用临时令牌访问模型网关。工作台通过 SSE 接收执行进度，生成的文件可从资料库再次使用。
 
 ### Build 实时语音
 
@@ -39,6 +43,16 @@ NeoHub 把小组讨论、个人创作和资料库放在同一个工作台。组�
 点击回答下的依据，核对助教引用的[具体段落](docs/media/zh/citation.webp)。原文修订后会有提醒。选择「带到工作台」，删改摘录，再决定是否发送到 Chat 或交给 Build 的文件任务。
 
 ![从小组回答带走摘录和出处](docs/media/zh/handoff.webp)
+
+### 两个版本，助教该改哪一个？
+
+蓝色版点击星星才展示画作，橙色版直接展示全部作品。Mia 说「@Nova 把这个改一下」，先选中蓝色版。打开「回答上下文」，她能核对本轮问题、指定的回复链、提供给助教的资料和实际引用的版本。
+
+| 发送前选定对象 | 回答后核对依据 |
+| --- | --- |
+| ![从近期公开消息中选中蓝色方案](docs/media/zh/clarify.webp) | ![检查回复链、已确认的小组记忆和资料版本](docs/media/zh/context.webp) |
+
+点「预览工作台简报」，检查并删改问题、已选回复链、回答、有效记忆和引用，再决定要带走什么。近期闲聊不会自动进入简报。新回答的上下文记录只保存消息与资料索引，查看时重新检查权限和版本。私下问答不会自动成为小组记忆。
 
 <details>
 <summary>有些问题想先私下问，比如「我能用笔名参展吗？」</summary>
@@ -136,7 +150,17 @@ cp -n .env.example .env.local
 | 画图、改图 | `IMAGE_API_URL`、`IMAGE_API_KEY`、`IMAGE_MODEL`、`IMAGE_EDIT_MODEL` | 支持 Images 生成、编辑和 Base64 图片返回。编辑模型留空时使用生成模型 |
 | Build 语音 | `SEEDUPLEX_API_KEY` | Seeduplex 实时语音服务，浏览器或客户端需麦克风权限 |
 
-Chat 和 Build 文件任务需另行准备运行时。核实适用范围后，在本地执行 `npm run agent:setup`。该脚本安装固定版本的 Node 和 CCB 并生成本机路径清单，移动项目后需要重新执行。随后用 `npm run agent:smoke` 验证模拟模型、沙箱、读写文件和归档。
+### 安装 Claude Code Best（CCB）
+
+源码包只包含适配器、安装脚本和兼容补丁。体验预设演示用 `npm run demo`。小组助教可直接使用上面的语言模型服务，绘画使用图像服务。Chat 和 Build 的真实文件任务需要另装 CCB。
+
+先阅读[上游教育研究用途说明](https://github.com/claude-code-best/claude-code/blob/77a7934e15d69da13879112ed7db695c9ee7a52a/README_EN.md#license)。适用时，在执行任务的机器上准备 Git、Bun 1.3+ 和系统沙箱。完成 `npm ci` 后，在项目根目录执行以下命令。
+
+```sh
+npm run agent:prepare
+```
+
+脚本从上游获取固定提交 `77a7934`，在 `.runtimes/` 中构建，随后以模拟模型驱动真实 CCB 读取文件、写入并归档 `result.json`。看到 `"status": "completed"` 即通过本地自检，无需模型密钥。配置模型后重启服务。移动项目后重新执行。仅复测时用 `npm run agent:smoke`。其他运行时可参考[适配器接口](docs/runtime-adapter.md)。
 
 ## Web 与桌面端共用服务
 

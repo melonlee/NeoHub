@@ -2,7 +2,7 @@
 /** Build the reviewed CCB source locally. No global installation or browser setup. */
 import { spawnSync } from 'node:child_process'
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdirSync, existsSync, readFileSync, writeFileSync, renameSync, realpathSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, existsSync, readFileSync, writeFileSync, renameSync, realpathSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
@@ -15,7 +15,7 @@ const runtime = join(project, '.runtimes', 'ccb')
 const source = join(runtime, 'source')
 const env = { ...process.env, HUSKY: '0', CLAUDE_CODE_SKIP_CHROME_MCP_SETUP: '1' }
 // Ambient feature flags must not silently change the reviewed build profile.
-for (const key of Object.keys(env)) if (key.startsWith('FEATURE_')) delete env[key]
+for (const key of Object.keys(env)) if (/^(FEATURE_|MYSQL_|LLMKEY$|MODEL_CROSS_|SEEDUPLEX_|IMAGE_API_)/i.test(key)) delete env[key]
 // Opt-in bypass for environments with stale shell proxy settings.
 if (process.argv.includes('--no-proxy')) {
   for (const key of Object.keys(env)) if (/^(https?|all)_proxy$/i.test(key)) delete env[key]
@@ -54,11 +54,20 @@ try {
   if (!/^1\.(?:[3-9]|[1-9]\d)\./.test(bunVersion) && !/^[2-9]\./.test(bunVersion)) throw new Error(`Bun >=1.3 is required; found ${bunVersion}`)
   if (!existsSync(source)) {
     const seed = process.env.CCB_SOURCE_SEED
-    run('git', [...gitPrefix, 'clone', '--no-checkout', ...(seed ? ['--no-hardlinks'] : []), seed || repository, source], { cwd: runtime })
-    if (seed) run('git', ['remote', 'set-url', 'origin', repository])
-    try { run('git', ['cat-file', '-e', `${commit}^{commit}`], { capture: true }) }
-    catch { run('git', [...gitPrefix, 'fetch', '--depth=1', 'origin', commit]) }
-    run('git', ['checkout', '--detach', commit])
+    // Fetch only the reviewed revision. Never leave a half-cloned source
+    // directory behind if the network drops partway through setup.
+    const staging = mkdtempSync(join(runtime, 'checkout-'))
+    const git = (...args) => run('git', [...gitPrefix, ...args], { cwd: staging })
+    try {
+      git('init', '--quiet')
+      git('remote', 'add', 'origin', repository)
+      console.log('Fetching Claude Code Best (CCB) at the reviewed revision…')
+      git('-c', 'http.version=HTTP/1.1', '-c', 'http.lowSpeedLimit=1024', '-c', 'http.lowSpeedTime=45', 'fetch', '--no-tags', '--depth=1', seed || 'origin', commit)
+      git('checkout', '--detach', commit)
+      renameSync(staging, source)
+    } finally {
+      rmSync(staging, { recursive: true, force: true })
+    }
   }
   const actualCommit = run('git', ['rev-parse', 'HEAD'], { capture: true })
   if (actualCommit !== commit) throw new Error(`Refusing unexpected source checkout ${actualCommit}; expected ${commit}. Move ${source} aside and rerun.`)
@@ -145,6 +154,6 @@ try {
   renameSync(temporaryManifest, join(runtime, 'manifest.json'))
   console.log(`CCB runtime ready: ${cliVersion}\nManifest: ${join(runtime, 'manifest.json')}`)
 } catch (error) {
-  console.error(`Agent setup failed: ${error.message}\nNo new runtime manifest was published. Source remains at ${source} for diagnosis.`)
+  console.error(`Agent setup failed: ${error.message}\nNo new runtime manifest was published. Check Git, Bun and network access, then retry npm run agent:prepare.`)
   process.exitCode = 1
 }

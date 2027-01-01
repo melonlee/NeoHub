@@ -9,6 +9,7 @@
     "start": "node server/index.js",
     "node:setup": "node scripts/setup-node-runtime.mjs",
     "agent:setup": "node scripts/setup-agent.mjs",
+    "agent:prepare": "npm run agent:setup && npm run agent:smoke",
     "agent:smoke": "node scripts/smoke-agent.mjs",
     "test": "node --test --test-concurrency=4 tests/*.test.mjs",
     "build": "vite build",

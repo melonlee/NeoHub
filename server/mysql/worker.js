@@ -1,6 +1,6 @@
 import { workerData } from 'node:worker_threads'
 import mysql from 'mysql2/promise'
-import { baseline } from './baseline.js'
+import { baseline, groupContext } from './baseline.js'
 
 const { port, options, signal } = workerData
 let db, heartbeat, lost = false
@@ -33,10 +33,14 @@ async function initialize() {
     }
     if (!tables.length) await db.query('CREATE TABLE neohub_schema (version INT PRIMARY KEY, applied_at VARCHAR(32) NOT NULL) ENGINE=InnoDB')
     const [[{ version }]] = await db.query('SELECT MAX(version) AS version FROM neohub_schema')
-    if (version > 1) throw Object.assign(new Error(), { code: 'NEWER_DATABASE_VERSION' })
+    if (version > 2) throw Object.assign(new Error(), { code: 'NEWER_DATABASE_VERSION' })
     if (!version) {
       for (const sql of baseline) await db.query(sql)
       await db.execute('INSERT INTO neohub_schema VALUES (1, ?)', [new Date().toISOString()])
+    }
+    if (version < 2) {
+      for (const sql of groupContext) await db.query(sql)
+      await db.execute('INSERT INTO neohub_schema VALUES (2, ?)', [new Date().toISOString()])
     }
   } finally {
     await db.query('SELECT RELEASE_LOCK(' + lock + ')')

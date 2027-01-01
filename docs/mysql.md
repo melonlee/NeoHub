@@ -25,7 +25,7 @@ MYSQL_PASSWORD=
 
 1. Back up the **entire** data directory (`FANTASY_DATA_DIR`, default `.neohub`). Upgrade the local instance to this revision, start it once with `NEOHUB_DB=local` to finish migrations, then stop every writer and take a fresh backup.
 2. Configure the empty target above. Keep the same data directory. **Before** running admin setup or starting the server, run `npm run db:import:mysql` once.
-3. The importer opens the local source read-only, checks column names, copies 27 tables in dependency order and checks each row count. It refuses a populated target. A failed copy rolls back data writes. Empty tables created during initialization may remain. After an interrupted connection, check the target before retrying.
+3. The importer opens the local source read-only, checks column names, copies 29 tables in dependency order and checks each row count. It refuses a populated target. A failed copy rolls back data writes. Empty tables created during initialization may remain. After an interrupted connection, check the target before retrying.
 4. Restart, check existing accounts, group citations and saved files before accepting new writes. Switching back to `NEOHUB_DB=local` uses the old local snapshot. Changes made in MySQL do not sync back.
 
 Keep backing up both MySQL and the file directory. Attachments, generated files, skills and runtime state still use the filesystem. Treat backups as private, including authentication records and conversation content.
@@ -51,7 +51,7 @@ Use one NeoHub server with a nearby database. Synchronous store operations wait 
 
 1. 备份整个数据目录（`FANTASY_DATA_DIR`，默认为 `.neohub`）。升级到当前版本后，先用 `NEOHUB_DB=local` 启动一次，完成本地表结构升级。停止所有写入进程，再做一次完整备份。
 2. 保留原数据目录，配置独立空库并设置 `NEOHUB_DB=mysql`。在**启动服务或初始化管理员之前**执行一次 `npm run db:import:mysql`。
-3. 迁移命令以只读方式打开源库，检查字段，按依赖顺序复制 27 张表，核对每张表的行数。目标库已有业务数据时会拒绝导入。复制出错会回滚写入，初始化创建的空表可能保留。连接中断后先核查目标库，再决定是否重试。
+3. 迁移命令以只读方式打开源库，检查字段，按依赖顺序复制 29 张表，核对每张表的行数。目标库已有业务数据时会拒绝导入。复制出错会回滚写入，初始化创建的空表可能保留。连接中断后先核查目标库，再决定是否重试。
 4. 重启后，先核对账号登录、小组引用和资料库文件，再开放写入。切回 `NEOHUB_DB=local` 会读取原来的本地快照，MySQL 上的新写入不会自动同步回来。
 
 附件、生成文件、Skills 和运行时状态仍在文件系统中。请同时备份数据库和数据目录，妥善保管含登录信息及对话内容的备份。

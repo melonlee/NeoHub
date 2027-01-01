@@ -486,3 +486,13 @@
 .group-flow .lab-link { justify-self: start; }
 .lab-drawer__body .group-flow { margin: 18px 0; }
 .lab-apply > .group-flow { margin-bottom: 20px; }
+
+.group-context-card { display: grid; gap: 7px; min-width: 0; padding: 12px 14px; background: rgba(135,116,95,.08); border-radius: 12px; font-size: 14px; line-height: 1.55; }
+.group-context-card p { margin: 0; white-space: pre-wrap; }
+.group-context-card small { opacity: .78; overflow-wrap: anywhere; }
+.lab-answer__foot { flex-wrap: wrap; }
+.lab-answer__foot .lab-link { font-size: inherit; }
+.lab-chat .lab-composer__quote { min-width: 0; }
+.lab-context-choice { display: grid; gap: 4px; width: 100%; min-width: 0; border: 1px solid var(--ui-line); border-radius: 12px; background: transparent; padding: 12px 14px; font: inherit; font-size: 14px; line-height: 1.5; text-align: left; color: var(--lg-ink-strong); cursor: pointer; overflow-wrap: anywhere; }
+.lab-context-choice strong { font-size: 12px; color: var(--lg-ink); }
+.lab-context-choice:is(:hover,:focus-visible) { background: rgba(39,77,173,.05); border-color: currentColor; }
