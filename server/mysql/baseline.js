@@ -362,3 +362,17 @@ export const groupContext = [
     FOREIGN KEY (message_id) REFERENCES lab_group_messages(id) ON DELETE CASCADE
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin`,
 ]
+
+export const collaboration = [
+  `CREATE TABLE IF NOT EXISTS lab_projects (
+    id VARCHAR(128) PRIMARY KEY, group_id VARCHAR(128) NOT NULL,
+    revision INT NOT NULL, payload LONGTEXT NOT NULL, updated_at VARCHAR(32) NOT NULL,
+    INDEX lab_projects_group(group_id,updated_at),
+    FOREIGN KEY (group_id) REFERENCES lab_groups(id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin`,
+  `CREATE TABLE IF NOT EXISTS lab_memory_rules (
+    resource_id VARCHAR(128) PRIMARY KEY, category VARCHAR(32) NOT NULL,
+    expires_at VARCHAR(32) NOT NULL, replaces_id VARCHAR(128) NOT NULL,
+    FOREIGN KEY (resource_id) REFERENCES lab_group_memory(resource_id) ON DELETE CASCADE
+  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin`,
+]

@@ -76,12 +76,21 @@ export function NoteEditor({ resource, slug, zh, onSave }) {
 export function Digest({ zh, slug, onClose, jump, open }) {
   const [data, setData] = useState(null)
   const { busy, run, notice } = useAction(zh)
-  const load = generate => run(async () => setData(await groupAction(slug, 'digest', { generate, en: !zh })))
+  const load = generate => run(async () => {
+    const [summary, {projects}, memory] = await Promise.all([groupAction(slug,'digest',{generate,en:!zh}),groupAction(slug,'projects'),groupAction(slug,'memory')])
+    setData({...summary,projects,memory:memory.items})
+  })
   useEffect(() => { load(false) }, [slug])
   return <Dialog title={zh ? '小组简报' : 'Group digest'} zh={zh} onClose={onClose}>
     {notice}
     {data && <>
       <p>{zh ? `自上次标记已读后，有 ${data.count} 条公开消息。生成简报会使用你的模型额度，不含私问。` : `${data.count} public messages since your last checkpoint. Generation uses your model allowance and excludes private questions.`}</p>
+      <details className="group-flow">
+        <summary>{zh?'当前项目和约定':'Projects and decisions'} · {data.projects.length} / {data.memory.length}</summary>
+        {data.projects.map(p=><div key={p.id}><strong>{p.title}</strong> · {p.tasks.filter(t=>t.state==='done').length}/{p.tasks.length} · {p.files.length} {zh?'个文件':'files'}
+          {p.tasks.filter(t=>t.state!=='done').map(t=><p key={t.id}>{t.title} · {t.assignee?.name || '—'} · {zh?({active:'进行中',open:'待领取',review:'待验收'})[t.state]:t.state}</p>)}</div>)}
+        {data.memory.map(m=><p key={m.id}>{m.title} · {m.body}</p>)}
+      </details>
       {data.more && <small>{zh ? '当前只显示最早 100 条，标记后可继续查看下一批。' : 'First 100 shown. Mark as read to see the next batch.'}</small>}
       {['decision','question'].map(kind => data.items && <div className="group-flow" key={kind}>
         <strong>{kind === 'decision' ? (zh ? '已决定' : 'Decisions') : (zh ? '待回答' : 'Open questions')}</strong>
@@ -227,29 +236,37 @@ export function ReviewWorks({ slug, zh, onClose }) {
   </Dialog>
 }
 
+const categories = {decision:'决定',constraint:'限制',preference:'偏好',profile:'小组目标',progress:'进度',question:'待确认',knowledge:'知识'}
 export function GroupMemory({ slug, zh, manager, sections, onClose }) {
   const [data, setData] = useState(null)
   const [preview, setPreview] = useState(null)
   const { busy, run, notice } = useAction(zh)
   useEffect(() => { run(async () => setData(await groupAction(slug, 'memory'))) }, [slug])
+  const [category,setCategory] = useState('decision')
+  const [until,setUntil] = useState('')
+  const [replaces,setReplaces] = useState('')
   const available = sections.flatMap(section => section.resources).filter(item =>
     item.kind === 'note' && !item.art && !data?.items.some(row => row.id === item.id))
   const update = (item, enabled) => run(async () => {
-    setData(await groupAction(slug, 'memory/' + encodeURIComponent(item.id), { enabled, version: item.version }))
-    setPreview(null)
+    setData(await groupAction(slug, 'memory/' + encodeURIComponent(item.id), {
+      enabled, version:item.version, category, expiresAt: until ? new Date(until).toISOString() : '',
+      replaces, previousVersion:data.items.find(m=>m.id===replaces)?.version,
+    }))
+    setPreview(null);setReplaces('');setUntil('')
   })
   const long = preview && [...preview.body].length > 600
   return <Dialog title={zh ? '小组记忆' : 'Group memory'} zh={zh} onClose={onClose}>
-    <p>{zh ? '每次提问都会附上已确认的笔记，最多 4 条。修改后需重新确认。移除记忆会保留原笔记，仍可按问题检索。' : 'Up to four confirmed notes accompany each question. Edits need new confirmation. Removing a memory keeps its note searchable.'}</p>
+    <p>{zh ? '保存最多 32 条有效记忆，每轮按相关性和类型选取最多 4 条。修改后需重新确认。移除记忆会保留原笔记，仍可按问题检索。' : 'Keep up to 32 active memories. Up to four are selected by relevance and category. Edits need new confirmation. Removing a memory keeps its note searchable.'}</p>
     {notice}
     {data && <div className="group-flow">
       {!data.items.length && <small>{zh ? '还没有确认的约定。' : 'No confirmed notes yet.'}</small>}
       {data.items.map(item => <div key={item.id} className="group-context-card">
         <strong>{item.title}</strong><p>{item.body}</p>
+        <small>{zh ? categories[item.category] : item.category} · {item.expiresAt && new Date(item.expiresAt).toLocaleString()}{item.replaces && (zh?' 已替代旧约定':' Supersedes a prior note')}</small>
         <small>{zh ? '确认人' : 'Confirmed by'} {item.reviewer} · {new Date(item.at).toLocaleDateString()}</small>
         {manager && <button className="lab-link" disabled={busy} onClick={() => update(item, false)}>{zh ? '移除记忆' : 'Remove from memory'}</button>}
       </div>)}
-      {manager && data.items.length < data.limit && <>
+      {manager && <>
         <label className="lab-field"><span>{zh ? '从资料架选择一条短笔记' : 'Choose a short shelf note'}</span>
           <select disabled={busy} value={preview?.id || ''} onChange={e => {
             const id = e.target.value
@@ -261,6 +278,14 @@ export function GroupMemory({ slug, zh, manager, sections, onClose }) {
           </select>
         </label>
         {preview && <><pre>{preview.body}</pre>
+          <label>{zh?'类型':'Category'}<select className="nh-input" value={category} onChange={e=>setCategory(e.target.value)}>
+            {Object.entries(categories).map(([id,label])=><option key={id} value={id}>{zh?label:id}</option>)}
+          </select></label>
+          <label>{zh?'到期时间（可选）':'Expiry (optional)'}<input className="nh-input" type="datetime-local" value={until} onChange={e=>setUntil(e.target.value)}/></label>
+          <label>{zh?'替代旧约定':'Supersede'}<select className="nh-input" value={replaces} onChange={e=>setReplaces(e.target.value)}>
+            <option value="">{zh?'不替代':'None'}</option>
+            {data.items.map(m=><option key={m.id} value={m.id}>{m.title}</option>)}
+          </select></label>
           {long && <small>{zh ? '请先整理为 600 字以内的短笔记。' : 'Shorten the note to 600 characters first.'}</small>}
           <button className="lab-button lab-button--dark" disabled={busy || long} onClick={() => update(preview, true)}>{zh ? '确认为小组记忆' : 'Confirm as group memory'}</button>
         </>}

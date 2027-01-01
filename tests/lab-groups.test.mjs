@@ -541,8 +541,8 @@ test('reviewed memory survives unrelated questions, expires on edit and stays ou
   for (let i = 1; i <= 6; i++) {
     const { data: { resource } } = await call(alice, 'resources', { kind: 'note', title: '约定' + i, body: '字'.repeat(i === 6 ? 601 : 600) })
     const response = await call(alice, 'memory/' + resource.id, { enabled: true, version: resource.version })
-    if (i <= 4) assert.equal(response.data.items.length, i)
-    else assert.equal(response.data.error.code, i === 5 ? 'MEMORY_LIMIT' : 'MEMORY_TOO_LONG')
+    if (i <= 5) assert.equal(response.data.items.length, i)
+    else assert.equal(response.data.error.code, 'MEMORY_TOO_LONG')
   }
 })
 
@@ -586,4 +586,70 @@ test('ambiguous instructions wait before posting or charging, and a chosen threa
   assert.deepEqual((await call(bob, url)).data.turns[0], { unavailable: true })
   await call(alice, 'messages/' + result.answer.id, undefined, 'DELETE')
   assert.equal((await call(bob, url)).status, 404)
+})
+
+test('project review checks membership, source visibility, revisions and append-only restores', async t => {
+  const {api,alice,bob,carol,settle} = await workflow(t)
+  const start = await api(alice,'/projects',{action:'create',title:'Expo'})
+  assert.equal(start.status,200)
+  const path = '/projects/'+start.data.id
+  const post = (cookie,revision,action,extra={}) => api(cookie,path,{revision,action,...extra})
+  assert.equal((await api(carol,path)).status,403)
+  const hidden = (await api(bob,'/messages',{body:'personal',private:true})).data
+  await settle('quant-lab',bob,hidden.answer.id)
+  assert.equal((await post(bob,1,'task',{title:'Hidden',messageId:hidden.message.id})).status,400)
+  const source = (await api(bob,'/messages',{body:'A public idea'})).data.message
+  const task = (await post(alice,1,'task',{title:'Edit',messageId:source.id})).data.tasks[0]
+  assert.equal(task.messageId,source.id)
+  const args = {taskId:task.id}
+  assert.equal((await post(bob,2,'claim',args)).status,200)
+  assert.equal((await post(alice,2,'claim',args)).status,409)
+  assert.equal((await post(alice,3,'submit',args)).status,403)
+  assert.equal((await post(bob,3,'submit',args)).status,200)
+  assert.equal((await post(bob,4,'accept',args)).status,403)
+  assert.equal((await post(alice,4,'accept',args)).data.tasks[0].state,'done')
+  const name = 'intro.md'
+  assert.equal((await post(bob,5,'write',{name,body:'first',...args})).status,200)
+  assert.equal((await post(alice,6,'approve',{name})).status,200)
+  assert.equal((await post(bob,7,'write',{name,body:'second'})).status,200)
+  assert.equal((await post(bob,8,'restore',{name,version:1})).status,403)
+  const file = (await post(alice,8,'restore',{name,version:1})).data.files[0]
+  assert.deepEqual(file.versions.map(v=>v.body),['first','second','first'])
+  assert.equal(file.approved,1)
+  assert.equal(file.versions[2].restoredFrom,1)
+  assert.ok(!(await api(alice,'/projects')).data.projects[0].files[0].versions)
+})
+
+test('structured memory handles expiration, replacement, conflicting requests and multiple targets',async t=>{
+  const {api,alice,bob,settle,calls} = await workflow(t)
+  async function note(body) {
+    return (await api(alice,'/resources',{kind:'note',title:'Theme',body})).data.resource
+  }
+  const old = await note('蓝色主题')
+  const pin = (n,opts={})=>api(alice,'/memory/'+n.id,{version:n.version,category:'preference',enabled:true,...opts})
+  assert.equal((await pin(old,{expiresAt:'2020-01-01T00:00:00.000Z'})).status,400)
+  assert.equal((await pin(old)).data.items[0].category,'preference')
+  const send = (body,extra={})=>api(bob,'/messages',{body,...extra})
+  for (const q of ['把它改成适合手机的版本','按上一版的配色，保留这版的文案','make that one mobile friendly']) {
+    assert.ok((await send('@量化助教 '+q)).data.clarification.choices)
+  }
+  const q = '@量化助教 改成橙色主题'
+  const {conflicts} = (await send(q)).data.clarification
+  assert.equal(conflicts[0].id,old.id)
+  assert.equal(calls.length,0)
+  const a = (await send('Topic one')).data.message.id
+  const b = (await send('Topic two')).data.message.id
+  const opts = {replyTo:a,references:[b],overrides:conflicts}
+  const reply = (await send(q,opts)).data.answer
+  await settle('quant-lab',bob,reply.id)
+  const context = (await api(bob,'/evidence/'+reply.id)).data
+  assert.equal(context.override,true)
+  assert.deepEqual(context.turns.map(t=>t.id),[b,a])
+  const hidden = (await send('personal',{private:true})).data
+  await settle('quant-lab',bob,hidden.answer.id)
+  assert.equal((await send(q,{...opts,references:[hidden.message.id]})).status,404)
+  const next = await note('橙色主题')
+  assert.equal((await pin(next,{replaces:old.id,previousVersion:'missing'})).status,409)
+  const result = await pin(next,{replaces:old.id,previousVersion:old.version})
+  assert.deepEqual(result.data.items.map(x=>x.id),[next.id])
 })

@@ -88,7 +88,7 @@ if (withMysql) {
     for (let i = 0; i < 2; i++) {
       const db = connectMysql(mysql)
       try {
-        assert.equal(db.prepare('SELECT MAX(version) AS v FROM neohub_schema').get().v, 2)
+        assert.equal(db.prepare('SELECT MAX(version) AS v FROM neohub_schema').get().v, 3)
         assert.equal(db.prepare('SELECT display_name FROM users WHERE id = ?').get('existing').display_name, '旧账号')
         assert.deepEqual(db.prepare('SELECT * FROM lab_answer_context').all(), [])
         assert.deepEqual(db.prepare('SELECT * FROM lab_group_memory').all(), [])

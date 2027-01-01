@@ -1,0 +1,10 @@
+.lab-dialog--wide { width: min(680px,94vw); }
+.nh-project { border: 0; padding: 0; margin: 0; }
+.nh-project :is(input,textarea,select),.group-flow .nh-input {
+  width:100%; min-width:0; padding:10px 12px; border:1px solid #8885;
+  border-radius:10px; color:inherit; background:var(--ui-soft); font:inherit;
+}
+.nh-project textarea { font:14px/1.6 ui-monospace,monospace; resize:vertical }
+.nh-project [role=alert] { color:#b84628 }
+.nh-project .group-actions { flex-wrap:wrap }
+.nh-project .group-context-card { padding:12px; border:1px solid #8884; border-radius:12px }

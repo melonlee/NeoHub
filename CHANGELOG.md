@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- Added reviewed decisions with expiry, explicit supersession, extra message references and one-time conflict exceptions.
+- Added shared tasks, text file revisions, provenance and review. SQLite and MySQL migrate at startup. Back up before upgrading.
+- 新增记忆分类与替代、多条参考、冲突确认、共享项目、任务验收和文件历史。升级前请备份。
+
 ## 0.2.0
 
 - Added a loopback-only Docker Compose Core profile, model configuration and catalog diagnostics. Retained legacy server variable aliases and stored account values.

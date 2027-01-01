@@ -293,6 +293,19 @@ const MIGRATIONS = [
       );
     `)
   }],
+  ['neohub-group-projects-v1', db => {
+    db.exec(`
+      CREATE TABLE lab_projects (
+        id TEXT PRIMARY KEY, group_id TEXT NOT NULL REFERENCES lab_groups(id) ON DELETE CASCADE,
+        revision INTEGER NOT NULL, payload TEXT NOT NULL, updated_at TEXT NOT NULL
+      );
+      CREATE INDEX lab_projects_group ON lab_projects(group_id, updated_at);
+      CREATE TABLE lab_memory_rules (
+        resource_id TEXT PRIMARY KEY REFERENCES lab_group_memory(resource_id) ON DELETE CASCADE,
+        category TEXT NOT NULL, expires_at TEXT NOT NULL, replaces_id TEXT NOT NULL
+      );
+    `)
+  }],
 ]
 
 function migrate(db) {

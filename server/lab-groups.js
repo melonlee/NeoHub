@@ -1,3 +1,4 @@
+import { createProjects } from './group-projects.js'
 import { createGroupContext, needsTarget } from './group-context.js'
 import { createGroupWorkflows } from './group-workflows.js'
 import { randomBytes, randomUUID } from 'node:crypto'
@@ -379,12 +380,15 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
     return sources
   }
   const KIND_NAMES = { link: '网页', note: '笔记', skill: 'Skill', qa: '精选问答' }
+  const projects = createProjects({ db,statements,access,requireUser,nowIso })
   const contextStore = createGroupContext({ db, statements, nowIso, short })
-  function prompts(group, asker, question, { sources, history, mode }) {
+  function prompts(group, asker, question, { sources, history, mode, override }) {
     const system = [
       `你是「${group.name}」兴趣小组的助教「${group.agent_name}」。`,
       `小组简介：${group.description}`,
       `创建者给你的说明：${group.agent_instructions}`,
+      '记忆类型 question 是待确认问题，progress 是进展，knowledge 是背景。引用时区分这些类型和正式决定。',
+      override ? '提问者明确要求仅此轮偏离已有约定。说明差异并回答，不更改长期记忆。' : '',
       '回答要求：',
       '1. 优先依据下面编号的「资料」回答。用到某份资料时，在相应句末标注它的编号，例如 [1]。只标注确实支持这句话的资料。',
       '2. 资料里没有的内容可以用通用知识补充，但要说明这部分不是来自资料架；拿不准就直说不确定。',
@@ -395,7 +399,7 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
     ].join('\n')
     const parts = []
     parts.push(sources.length
-      ? `资料：\n${sources.map(source => `[${source.n}]《${source.title}》（${source.memory ? '小组记忆' : KIND_NAMES[source.kind]}）\n${source.excerpts.join('\n…\n')}`).join('\n\n')}`
+      ? `资料：\n${sources.map(source => `[${source.n}]《${source.title}》（${source.memory ? '小组记忆 · ' + source.category : KIND_NAMES[source.kind]}）\n${source.excerpts.join('\n…\n')}`).join('\n\n')}`
       : '资料：资料架里没有找到和这个问题相关的内容。')
     if (history.length) {
       const label = mode === 'thread' ? '指定的回复链，最后一条是提问者选中的对象' : '最近公开对话'
@@ -732,8 +736,12 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
         if (!replyTo && !standalone && needsTarget(question)) {
           return { clarification: { choices: contextStore.choices(group) } }
         }
+        const conflicts = contextStore.conflicts(group.id,question)
+        const accepted = conflicts.every(row => Array.isArray(input.overrides) &&
+          input.overrides.some(v => v?.id === row.id && v?.version === row.version))
+        if (!accepted) return { clarification:{ conflicts } }
         tokenQuota.assertAvailable(user.id)
-        context = contextStore.select(group, question, replyTo, retrieve, standalone)
+        context = contextStore.select(group, question, replyTo, retrieve, standalone, input.references, conflicts.length > 0)
       }
       const pairId = isPrivate ? randomUUID() : null
       const row = post(group.id, { authorId: user.id, kind: 'user', body, replyTo, mentions, privateTo: isPrivate ? user.id : null, pairId })
@@ -1025,6 +1033,12 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
       let parts
       try { parts = path.slice('/api/groups/'.length).split('/').map(decodeURIComponent) } catch { fail(400, 'INVALID_PATH', 'Invalid path') }
       const [slug, section, id, action] = parts
+      if (section === 'projects' && parts.length <= 3 && ['GET','POST'].includes(method)) {
+        const input = method === 'POST' ? await body(128 * 1024) : undefined
+        if (method === 'POST' && (!input || typeof input !== 'object')) fail(400,'INVALID_PROJECT','项目内容无效。')
+        json(res,200,projects.request(slug,user,id,input))
+        return true
+      }
       if (section === 'memory' || section === 'evidence') {
         const { group, role } = access(slug, requireUser(user))
         if (!role) fail(403, 'GROUP_JOIN_REQUIRED', '请先加入小组。')

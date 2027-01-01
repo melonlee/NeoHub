@@ -8,7 +8,7 @@
 
 **English** · [简体中文](README.zh-CN.md) · [36-second silent tour](docs/media/en/tour.mp4) · [Technical architecture](#technical-architecture) · [Group memory](#ai-native-group-context-and-memory) · [Recovery and replay](#context-recovery-and-event-replay) · [Quick start](#quick-start) · [Setup](#connect-your-services)
 
-`Web`　`macOS · Apple Silicon`　`Admin console`　`Self-hosted`　`0.2.0`
+`Web`　`macOS · Apple Silicon`　`Admin console`　`Self-hosted`　`0.3.0`
 
 </div>
 
@@ -141,6 +141,12 @@ Review group applications, see who runs each group and check its assistant setti
 
 > Screenshots and video show the running app with fictional accounts, scripted model responses and prepared artwork. No live voice call was recorded. The sample gallery is not installed by default. See [distribution](#distribution) for license and runtime restrictions.
 
+### Shared projects and decisions
+
+Open **Projects** or **Link project** on a public message. Create a task, claim it and request review. Group managers can accept or return it. Save Markdown, TXT, JSON or HTML as text, linking the copy to a task, discussion and note version. Managers can approve and restore older content as a new version. Remove private content first. All members can read the full project history. Each project allows 12 files, 40 versions per file and 1 MiB total. Copy your draft before reloading a stale revision.
+
+Group memory distinguishes decisions, constraints, preferences, goals, progress, open questions and background knowledge. Set an expiry or explicitly supersede a decision. Inactive notes remain searchable as ordinary references. Reply to one message and add up to three other public references. Simple weekday and color conflicts offer a one-time override without editing decisions. Find current tasks and decisions in the digest.
+
 ## Technical architecture
 
 ![Groups clarify references, select threads and reviewed memory, and track sources. Members can take a brief into Claude Code Best for file tasks.](docs/media/en/architecture.webp)
@@ -155,7 +161,7 @@ The group is discussing two exhibit pages, one blue and one orange. When Mia say
 
 - **Clarify the target.** For short references like this, NeoHub holds the draft. Pick a public message, add detail or choose **Send without history**. Until you confirm, the group sees no post and the model receives no request. More complex conflicts rely on the assistant asking a follow-up and need human review.
 - **Choose the conversation.** A reply follows up to six public messages in the selected thread. An ordinary question uses up to eight recent public messages. Private exchanges and deleted messages stay out of that history. Sending without history still allows group memory and shelf search.
-- **Confirm lasting decisions.** In **Group memory**, owners and group admins can review and confirm up to four shelf notes of 600 characters each. They accompany every question until edited or removed. Edits require fresh confirmation. Removed notes remain searchable. Suggestions and AI answers never become group decisions automatically.
+- **Confirm lasting decisions.** In **Group memory**, owners and group admins can review and confirm up to 32 active notes of 600 characters each. Each answer receives up to four selected by retrieval relevance, category and recency. Edits require fresh confirmation. Removed notes remain searchable. Suggestions and AI answers never become group decisions automatically.
 
 | Confirm the gallery guidelines | Compare the revised note with the earlier version |
 | --- | --- |

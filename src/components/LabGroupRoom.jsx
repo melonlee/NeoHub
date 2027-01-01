@@ -1,3 +1,4 @@
+import { Projects } from './Projects'
 import { AnswerContext, GroupMemory, Dialog, Digest, Handoff, NoteEditor, ReviewWorks, TemplateExport } from './GroupWorkflows'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CloseIcon, CopyIcon, OpenExternalIcon, PlusIcon, TrashIcon } from '../icons'
@@ -90,7 +91,10 @@ export default function LabGroupRoom({ onWork, slug, invite, language, zh, user,
   const [pane, setPane] = useState('chat')
   const [draft, setDraft] = useState('')
   const [privateMode, setPrivateMode] = useState(false)
-  const [replyTo, setReplyTo] = useState(null)
+  const [replyTo, changeReply] = useState(null)
+  const [refs,setRefs] = useState([])
+  const [origin,setOrigin] = useState(null)
+  function setReplyTo(item) { changeReply(item); setRefs([]) }
   const [mention, setMention] = useState(null)
   const [clarify, setClarify] = useState(null)
   const [evidence, setEvidence] = useState(null)
@@ -239,7 +243,7 @@ export default function LabGroupRoom({ onWork, slug, invite, language, zh, user,
     setDraft(`${prefix}@${group.agentName} `)
     requestAnimationFrame(() => inputRef.current?.focus())
   }
-  const submit = async (standalone = false) => {
+  const submit = async (standalone = false, overrides = []) => {
     const body = draft.trim()
     if (!body || sending || !group) return
     const mentions = []
@@ -247,9 +251,9 @@ export default function LabGroupRoom({ onWork, slug, invite, language, zh, user,
     for (const member of members) if (member.id !== user?.id && body.includes(`@${member.name}`)) mentions.push(member.id)
     setSending(true)
     try {
-      const result = await sendMessage(slug, { body, mentions, private: privateMode, standalone, ...(replyTo ? { replyTo: replyTo.id } : {}) })
+      const result = await sendMessage(slug, { body, mentions, private: privateMode, standalone, overrides, references:refs.map(r=>r.id), ...(replyTo ? { replyTo: replyTo.id } : {}) })
       if (result.clarification) {
-        setClarify(result.clarification)
+        setClarify({...result.clarification,standalone})
         return
       }
       stick.current = true
@@ -334,6 +338,12 @@ export default function LabGroupRoom({ onWork, slug, invite, language, zh, user,
     const quoted = message.replyTo && byId.get(message.replyTo)
     const live = group.status === 'active'
     const tools = []
+    if (canTalk && live && !message.private && !streaming && message.status !== 'failed') {
+      tools.push(<button key="project" className="lab-act" onClick={() => {setOrigin(message); setModal('projects')}}>{zh ? '关联项目' : 'Link project'}</button>)
+      if (replyTo && replyTo.id !== message.id && refs.length < 3 && !refs.some(r=>r.id===message.id)) {
+        tools.push(<button key="ref" className="lab-act" onClick={()=>setRefs([...refs,message])}>{zh ? '加入参考' : 'Add reference'}</button>)
+      }
+    }
     if (canTalk && live && !message.private && !streaming) tools.push(<button key="reply" type="button" className="lab-act" onClick={() => { setReplyTo(message); setPrivateMode(false); inputRef.current?.focus() }}><Icon name="reply" size={14} />{zh ? '回复' : 'Reply'}</button>)
     if (manager && live && !message.private && !streaming && message.status !== 'failed') tools.push(message.savedResourceId
       ? <span key="saved" className="lab-act lab-act--done"><Icon name="check" size={14} />{zh ? '已在资料架' : 'On the shelf'}</span>
@@ -411,6 +421,10 @@ export default function LabGroupRoom({ onWork, slug, invite, language, zh, user,
         )}
         <div className={`lab-composer${privateMode ? ' is-private' : ''}`}>
           {privateMode && <div className="lab-composer__note"><Icon name="lock" size={14} /><span>{zh ? `私下问${group.agentName}：问题和回答只有你能看到，之后可以分享到小组。` : `Ask ${group.agentName} privately. Only you see this until you share it.`}</span></div>}
+          {refs.map(r => <div key={r.id} className="lab-composer__note">
+            <span className="lab-composer__quote">{zh ? '参考' : 'Reference'} · {r.body.slice(0,72)}</span>
+            <button className="lab-x" onClick={()=>setRefs(refs.filter(x=>x!==r))}>×</button>
+          </div>)}
           {replyTo && <div className="lab-composer__note"><Icon name="reply" size={14} /><span className="lab-composer__quote">{zh ? '回复 ' : 'Reply to '}{replyTo.kind === 'agent' ? group.agentName : replyTo.author?.name}：{replyTo.body.replace(/\s+/g, ' ')}</span><button type="button" className="lab-x" onClick={() => setReplyTo(null)} aria-label={zh ? '取消回复' : 'Cancel reply'}><CloseIcon size={14} /></button></div>}
           <textarea ref={inputRef} rows={1} value={draft} maxLength={4000} aria-label={zh ? '消息' : 'Message'}
             placeholder={privateMode ? (zh ? `问${group.agentName}一个问题` : `Ask ${group.agentName}`) : (zh ? `发消息，输入 @ 可以提问${group.agentName}` : `Message the group. Type @ to ask ${group.agentName}`)}
@@ -462,6 +476,7 @@ export default function LabGroupRoom({ onWork, slug, invite, language, zh, user,
               <span>{zh ? `${group.members} 位成员` : `${group.members} members`}</span>
             </button>
             <div className="lab-room-head__actions">
+              {canTalk && <button className="lab-button" onClick={() => {setOrigin(null);setModal('projects')}}>{zh ? '共享项目' : 'Projects'}</button>}
               {canTalk && <button className="lab-button" onClick={() => setModal('memory')}>{zh ? '小组记忆' : 'Group memory'}</button>}
               {canTalk && <button className="lab-button" onClick={() => setModal('digest')}>{zh ? '小组简报' : 'Digest'}</button>}
               {canTalk && manager && <button className="lab-button" onClick={() => setModal('review')}>{zh ? '投稿' : 'Submissions'}</button>}
@@ -507,13 +522,24 @@ export default function LabGroupRoom({ onWork, slug, invite, language, zh, user,
           {composer}
         </section>
       </div>
+      {modal === 'projects' && <Projects key={slug} slug={slug} manager={manager} user={user} sections={data.sections} source={origin} zh={zh} onClose={()=>setModal(null)} jump={jump} />}
       {modal === 'memory' && <GroupMemory slug={slug} zh={zh} manager={manager} sections={data.sections} onClose={() => setModal(null)} />}
       {evidence && <AnswerContext slug={slug} zh={zh} message={evidence} onClose={() => setEvidence(null)}
         jump={id => { setEvidence(null); jump(id) }}
         open={item => { setEvidence(null); openCitation({ ...item, resourceId: item.id }) }}
         onTake={onWork && (source => { setEvidence(null); take(source) })} />}
-      {clarify && <Dialog title={zh ? '你指的是哪条消息？' : 'Which message do you mean?'} zh={zh} onClose={() => setClarify(null)}>
-        <p>{zh ? '问题尚未发送。选择一条公开消息作为回复对象，或补充具体要求。' : 'Your draft has not been sent. Select a public message to reply to or clarify your request.'}</p>
+      {clarify?.conflicts && <Dialog title={zh?'与小组记忆有差异':'Check group decisions'} zh={zh} onClose={()=>setClarify(null)}>
+        <p>{zh?'发送前请核对以下约定。本次例外不会更改小组记忆。':'Review these rules first. A one-time exception leaves group memory unchanged.'}</p>
+        {clarify.conflicts.map(c=><div key={c.id}><strong>{c.title}</strong><p>{c.body}</p></div>)}
+        <div className="group-actions">
+          <button className="lab-button" onClick={()=>setClarify(null)}>{zh?'修改问题':'Edit question'}</button>
+          <button className="lab-button lab-button--dark" onClick={()=>{
+            setClarify(null);submit(!replyTo && clarify.standalone,clarify.conflicts.map(({id,version})=>({id,version})))
+          }}>{zh?'仅本次例外':'Override once'}</button>
+        </div>
+      </Dialog>}
+      {clarify?.choices && <Dialog title={zh ? '你指的是哪条消息？' : 'Which message do you mean?'} zh={zh} onClose={() => setClarify(null)}>
+        <p>{zh ? '问题尚未发送。先选主要对象，再用其他公开消息的「加入参考」补充最多三条。' : 'Your draft has not been sent. Pick the main message, then use Add reference on up to three others.'}</p>
         <div className="group-flow">
           {clarify.choices.map(item => <button key={item.id} className="lab-context-choice" onClick={() => {
             setReplyTo(item); setClarify(null); inputRef.current?.focus()
