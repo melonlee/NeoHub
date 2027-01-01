@@ -12,6 +12,7 @@ services:
         required: false
     environment:
       NEOHUB_HOST: 0.0.0.0
+      NEOHUB_ALLOWED_HOSTS: "127.0.0.1,localhost"
       NEOHUB_API_PORT: "3001"
       NEOHUB_DATA_DIR: /data
       NEOHUB_ALLOW_GUESTS: "0"
