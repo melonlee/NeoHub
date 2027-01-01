@@ -43,7 +43,7 @@ function QuotaCell({ record, language, onSaved }) {
     </div>
     <i className={`admin-quota__bar${ratio >= 0.9 ? ' is-full' : ''}`}><b style={{ width: `${ratio * 100}%` }} /></i>
     <small>{zh ? '周额度可用' : 'Weekly available'} {formatExactTokens(weekly.remaining, language)} · {zh ? '预留' : 'Held'} {formatExactTokens(weekly.reserved ?? 0, language)}</small>
-    {record.usage.voice && <small className="admin-quota__voice">{zh ? 'Build 语音' : 'Build voice'} {record.usage.voice.limit ? `${formatExactTokens(record.usage.voice.used, language)} / ${formatExactTokens(record.usage.voice.limit, language)}` : (zh ? '不含（非 Pro）' : 'not included')}</small>}
+    {record.usage.voice && <small className="admin-quota__voice">{zh ? 'Build 语音' : 'Build voice'} {record.usage.voice.limit ? `${formatExactTokens(record.usage.voice.used, language)} / ${formatExactTokens(record.usage.voice.limit, language)}` : (zh ? '未开通' : 'not included')}</small>}
   </div>
 }
 
@@ -98,10 +98,10 @@ export default function AdminUsersPanel({ user, language = 'zh' }) {
     <div className="admin-users__toolbar"><div><h2>{zh ? '注册用户' : 'Registered users'}</h2><p>{zh ? `共 ${result.total} 位用户` : `${result.total} users`}</p></div><label><span className="sr-only">{zh ? '搜索邮箱或昵称' : 'Search email or name'}</span><input type="search" value={query} onChange={event => setQuery(event.target.value)} placeholder={zh ? '搜索邮箱或昵称' : 'Search email or name'} /></label></div>
     {error && <p className="admin-users__error" role="alert">{error} <button type="button" onClick={() => setRevision(value => value + 1)}>{zh ? '重试' : 'Retry'}</button></p>}
     <div className="admin-users__table-wrap" aria-busy={loading}><table><thead><tr>{[zh ? '用户' : 'User', zh ? '角色' : 'Role', zh ? '套餐' : 'Plan', zh ? '状态' : 'Status', zh ? '注册时间' : 'Registered', zh ? '最近登录' : 'Last login', zh ? '会话数' : 'Chats', zh ? '周额度已用 / 上限' : 'Weekly used / limit', zh ? '累计 Tokens' : 'Total tokens', zh ? '奖励余额' : 'Bonus', zh ? '操作' : 'Action'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead><tbody>
-      {loading ? <tr><td colSpan={11} className="admin-users__empty" role="status">{zh ? '正在加载…' : 'Loading…'}</td></tr> : result.users.length ? result.users.map(record => <tr key={record.id}><td><strong>{record.displayName || '—'}</strong><span className="admin-users__email">{record.email}</span></td><td>{roleLabel(record.role, language)}</td><td className="admin-users__plan">{record.id === user.id ? (record.plan === 'pro' ? 'Pro' : 'Free')
+      {loading ? <tr><td colSpan={11} className="admin-users__empty" role="status">{zh ? '正在加载…' : 'Loading…'}</td></tr> : result.users.length ? result.users.map(record => <tr key={record.id}><td><strong>{record.displayName || '—'}</strong><span className="admin-users__email">{record.email}</span></td><td>{roleLabel(record.role, language)}</td><td className="admin-users__plan">{record.id === user.id ? (record.plan === 'pro' ? (zh ? '创作者' : 'Creator') : (zh ? '成员' : 'Member'))
         : <label><span className="sr-only">{zh ? '会员等级' : 'Tier'}</span><select value={record.plan} disabled={Boolean(updating)} onChange={event => changePlan(record, event.target.value)}>
-          <option value="free">{zh ? '免费会员' : 'Free'}</option>
-          <option value="pro">Pro</option>
+          <option value="free">{zh ? '成员' : 'Member'}</option>
+          <option value="pro">{zh ? '创作者' : 'Creator'}</option>
         </select></label>}
         </td><td><span className={`admin-users__status ${record.status === 'active' ? 'is-active' : ''}`}>{record.status === 'active' ? (zh ? '正常' : 'Active') : (zh ? '已停用' : 'Disabled')}</span></td><td>{formatDate(record.createdAt)}</td><td>{formatDate(record.lastLoginAt)}</td><td>{Number(record.conversationCount || 0).toLocaleString()}</td><td><QuotaCell record={record} language={language} onSaved={() => setRevision(value => value + 1)} /></td><td>{Number(record.totalTokens || 0).toLocaleString()}</td><td>{Number(record.bonusTokens || 0).toLocaleString()}</td><td>{record.id === user.id ? <span>{zh ? '当前账号' : 'You'}</span> : <button type="button" disabled={Boolean(updating)} onClick={() => changeStatus(record)}>{updating === record.id ? '…' : record.status === 'active' ? (zh ? '停用' : 'Disable') : (zh ? '启用' : 'Enable')}</button>}</td></tr>) : <tr><td colSpan={11} className="admin-users__empty">{zh ? '未找到用户' : 'No users found'}</td></tr>}
     </tbody></table></div>

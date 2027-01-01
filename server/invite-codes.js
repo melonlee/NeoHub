@@ -58,7 +58,7 @@ export function createInviteStore(db) {
     generate({ count = 1, createdBy, plan = 'free' } = {}) {
       const size = Number(count)
       if (!Number.isInteger(size) || size < 1 || size > MAX_BATCH) throw httpError(400, 'INVALID_INVITE_COUNT', `一次可生成 1–${MAX_BATCH} 个邀请码。`)
-      if (!PLANS.includes(plan)) throw httpError(400, 'INVALID_INVITE_PLAN', '邀请码等级只能是免费会员或 Pro。')
+      if (!PLANS.includes(plan)) throw httpError(400, 'INVALID_INVITE_PLAN', '邀请码等级只能是成员或创作者。')
       const now = new Date().toISOString()
       const codes = db.transaction(() => Array.from({ length: size }, () => {
         const code = generateInviteCode()

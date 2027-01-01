@@ -4,63 +4,63 @@
 
 # NeoHub
 
-**和同好、AI 助手一起办一场线上画展。**
+**和组员、AI 一起讨论，记住共同决定，把讨论变成可复用的作品。**
 
 [English](README.md) · **简体中文** · [36 秒无声演示](docs/media/zh/tour.mp4) · [技术架构](#技术架构) · [小组记忆](#ai-原生小组的上下文与记忆) · [复原与重播](#上下文复原与事件重播) · [快速开始](#快速开始) · [接入服务](#接入服务)
 
-`Web`　`macOS · Apple Silicon`　`管理后台`　`自托管`　`0.1.4`
+`Web`　`macOS · Apple Silicon`　`管理后台`　`自托管`　`0.2.0`
 
 </div>
 
 NeoHub 把小组讨论、个人创作和资料库放在同一个工作台。组员可以一起问 AI、查阅共享资料。回到个人空间，你可以画图、生成文件，再把作品带进下一次对话。
 
-## 技术架构
+[本地演示](#先试试星光画廊) · [Docker 部署](#docker-core) · [贡献指南](CONTRIBUTING.md) · [版本记录](CHANGELOG.md)
 
-![小组先澄清指代，选择回复链和已确认的记忆，记录回答依据。审核摘录后，可交给 Claude Code Best 执行文件任务。](docs/media/zh/architecture.webp)
+### 为什么用 NeoHub
 
-**任务在哪里运行？** Web 在服务器上运行 Agent 并保存工作区文件。macOS 通过 Electron 启动本地 Node.js 进程，任务和文件留在 Mac。两端共用自托管服务的账号、小组资料架、模型网关和配额。服务端数据可存入 [MySQL](docs/mysql.md#中文部署说明)。
+- **共同记忆** · 管理员确认约定，成员可以查看谁在何时确认。
+- **回答有据可查** · 从回答回到讨论、资料和引用版本。
+- **个人创作，小组协作** · 带着选定的上下文制作文件，主动提交副本供小组审核。
 
-**CC 内核如何执行任务？** Chat 和 Build 把文件任务交给同一个[运行时适配器](docs/runtime-adapter.md)。安装时用 Bun 构建 **Claude Code Best（CCB）**。运行时，适配器启动 Node.js 子进程，用 `stream-json` 传递指令、恢复会话、处理工具授权。Agent 使用临时令牌访问模型网关。工作台通过 SSE 接收执行进度，生成的文件可从资料库再次使用。
+## 快速开始
 
-### AI 原生小组的上下文与记忆
+### Docker Core
 
-假设组员正在讨论蓝色和橙色两个展页。Mia 说「把这个改一下」时，助教需要先弄清她指哪一版，以及哪些要求已经得到小组确认。
+```sh
+git clone https://github.com/melonlee/NeoHub.git
+cd NeoHub
+docker compose up -d --build
+docker compose exec core npm run admin:init -- you@example.com
+```
 
-- **确定讨论对象。** 遇到这类简短指代，NeoHub 先保留草稿，供你选择一条公开消息、补充说明或不带历史发送。确认前不发消息，也不调用模型。更复杂的冲突由助教根据提示追问，仍需人工核对。
-- **选取对话。** 指定回复对象后，助教沿回复链读取最多 6 条公开消息。普通提问默认参考最近 8 条公开消息。私下问答和已删除的消息不会进入这段历史。选择「不带历史消息发送」仍可使用小组记忆和资料架。
-- **确认长期约定。** 组主或管理员在「小组记忆」中选择资料架笔记，预览并确认。每次提问最多附带 4 条，每条不超过 600 字。修改笔记后要重新确认。移除记忆后，原笔记仍可按问题检索。成员建议和助教回答不会自动成为约定。
+使用 Compose 2.24+。替换邮箱，按提示设置密码，然后[登录](http://127.0.0.1:3001/login)。服务仅映射至本机，数据保存在 core-data 卷。用 `docker compose down` 停服，升级前备份卷。Core 含账号、小组、资料库和后台。配置模型后可问小组助教，配置图像服务后可绘画。个人 Chat 和 Build 文件任务依赖另装的 CCB，Core 不含该运行时。
 
-| 管理员确认参展指南 | 修改后核对历史版本 |
-| --- | --- |
-| [![小组记忆中的笔记、确认人和日期](docs/media/zh/memory.webp)](docs/media/zh/memory.webp) | [![参展指南新增周五截止日期，旧版本保留原文](docs/media/zh/versions.webp)](docs/media/zh/versions.webp) |
+用宿主机 Node 24 运行 `npm run configure`，按向导填写地址、模型 ID、协议和隐藏密钥。确认后向模型服务查询目录，保存到 .env.local 并限制为所选模型。用 `npm run doctor` 复查目录，然后执行 `docker compose up -d --force-recreate`。目录检查不验证生成或工具调用。容器内的 localhost 指向容器自身，请为宿主模型配置容器可达的服务地址。公开服务前请限制注册并配置 HTTPS。
 
-### 上下文复原与事件重播
+### 本地源码
 
-**回看回答依据。** 点击新回答下方的「回答上下文」，可以查看本轮问题、当时选取的消息、提供给助教的资料和实际引用的版本。点击消息可以跳回原讨论。系统按当前权限重新读取记录，已删除的内容不会复现，改过的资料会标明版本变化。组主和管理员可以在笔记的「历史版本」中查看最近 20 个旧版本。
+本次验证环境为 Apple Silicon Mac、Node.js 24、npm 11。准备 Git 和 Xcode Command Line Tools。完整 Agent 另需 Bun 1.3.11+ 和系统沙箱。首次从干净源码安装时运行以下命令，已有本机配置时请保留。
 
-例如，Mia 在助教回答后才把「周五前提交」写进参展指南。旧回答会提示资料已更新，组员可以核对当时的原文。要继续创作，点击「预览工作台简报」，删改后带到 Chat 或 Build。
+```sh
+npm ci
+cp -n .env.example .env.local
+```
 
-| 场景 | NeoHub 如何处理 |
-| --- | --- |
-| 断线后重新连接 | 小组按消息修订号补收可见的变更。任务按事件序号补收进度并跳过重复事件。重播只更新界面，不会重新执行工具。 |
-| 重新打开历史任务 | 服务端读取已保存的快照，按序应用后续事件，复原已记录的文本、工具步骤、文件记录和任务状态。 |
-| 模型连接短暂中断 | 在运行时会话可恢复且任务令牌仍然有效时，部分临时错误可触发最多两次续跑。 |
-| 执行任务的服务重启 | 已保存的进度可查，未完成的任务会标记为失败。先检查已生成的文件，再决定是否重试，避免重复执行已有外部影响的操作。 |
+### 先试试星光画廊
 
-<details>
-<summary>开发者如何验证重播？</summary>
+执行 `npm run demo`，用终端显示的临时地址和账号登录。进入「兴趣小组 → 星光画廊」，发送「@Nova 按参展指南，点击星星后该展示什么？」。核对引用后选「带到工作台」，在 Chat 里补充「请做一个展览网页」。再从资料库选中展页，输入「写一份征稿启事」，把生成的 Markdown 投稿到小组，最后在小组里点「投稿」审核。
 
-使用有权限的登录会话，向 `/api/groups/{slug}/events?after={rev}` 或 `/api/runs/{id}/events?after={seq}` 发起 SSE 请求，传入上次收到的修订号或事件序号。小组每次连接最多先返回 500 条消息变更，随后推送实时更新。小组消息保留当前状态，无法逐字重放旧回复或复原已删除的正文。
+演示无需密钥或 CCB。回复、插画和文件均为预设，Build 可查看待机界面。演示使用独立的临时数据库，按 Ctrl+C 退出并清理。
 
-</details>
+### 自己部署
 
-### Build 实时语音
+默认使用本地存储。使用 **MySQL 8.4** 时，请在创建管理员前按[部署说明](docs/mysql.md#中文部署说明)配置独立空库。有旧数据时，先停服备份，再运行 `npm run db:import:mysql`。
 
-![Build、Node.js 语音中继、Seeduplex 与 CC 内核之间的音频、工具调用和任务事件时序](docs/media/zh/voice-flow.webp)
+1. 保持 `NEOHUB_HOST=127.0.0.1`。在开放注册前执行 `npm run admin:init -- you@example.com`，把邮箱换成自己的，按提示输入密码。重复执行不会重置密码或提升已有普通账号。
+2. 执行 `npm run dev` 并[登录](http://127.0.0.1:5173/login)。在侧栏进入后台，按需发放 成员或创作者 邀请码。首位管理员为创作者，Build 语音、高清绘画和创建小组需要创作者权限。
+3. 新安装默认无演示内容。可在首次启动前设置 `NEOHUB_LAB_GROUP_SEEDS=1` 加载示例小组。旧的管理员邮箱配置只保留地址，已有角色沿用数据库记录。当前注册流程不验证邮箱所有权，对外开放前请限制注册。
 
-麦克风按 20 毫秒分帧，发送 16 kHz 单声道 PCM 音频。Node.js 通过 `/api/lab/voice` 建立双向 WebSocket，转发语音和转写，客户端以 24 kHz 播放回复。语音服务密钥保存在服务端。
-
-当你说「把这张画做成一个展页」，Seeduplex 可以调用 `start_task`。Web 直接启动服务器任务，macOS 通过桌面桥接启动本机任务。通话可以继续，工作台会显示新文件，任务完成后语音助手会播报结果。
+只做 Web 开发且 Electron 下载失败时，可以用 `ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci`。运行桌面端前需补装对应的 Electron 二进制。
 
 ## 小组里一起讨论，个人空间里动手做
 
@@ -141,30 +141,53 @@ NeoHub 把小组讨论、个人创作和资料库放在同一个工作台。组�
 
 > 截图和视频来自实际运行的 NeoHub。演示使用虚构账号、预设模型回复和准备好的插画，未接通真实语音。星光画廊不随安装生成。项目许可证与运行时分发范围见[授权与分发](#授权与分发)。
 
-## 快速开始
+## 技术架构
 
-本次验证环境为 Apple Silicon Mac、Node.js 24、npm 11。准备 Git 和 Xcode Command Line Tools。完整 Agent 另需 Bun 1.3+ 和系统沙箱。首次从干净源码安装时运行以下命令，已有本机配置时请保留。
+![小组先澄清指代，选择回复链和已确认的记忆，记录回答依据。审核摘录后，可交给 Claude Code Best 执行文件任务。](docs/media/zh/architecture.webp)
 
-```sh
-npm ci
-cp -n .env.example .env.local
-```
+**任务在哪里运行？** Web 在服务器上运行 Agent 并保存工作区文件。macOS 通过 Electron 启动本地 Node.js 进程，任务和文件留在 Mac。两端共用自托管服务的账号、小组资料架、模型网关和配额。服务端数据可存入 [MySQL](docs/mysql.md#中文部署说明)。
 
-### 先试试星光画廊
+**CC 内核如何执行任务？** Chat 和 Build 把文件任务交给同一个[运行时适配器](docs/runtime-adapter.md)。安装时用 Bun 构建 **Claude Code Best（CCB）**。运行时，适配器启动 Node.js 子进程，用 `stream-json` 传递指令、恢复会话、处理工具授权。Agent 使用临时令牌访问模型网关。工作台通过 SSE 接收执行进度，生成的文件可从资料库再次使用。
 
-执行 `npm run demo`，用终端显示的临时地址和账号登录。进入「兴趣小组 → 星光画廊」，发送「@Nova 按参展指南，点击星星后该展示什么？」。核对引用后选「带到工作台」，在 Chat 里补充「请做一个展览网页」。再从资料库选中展页，输入「写一份征稿启事」，把生成的 Markdown 投稿到小组，最后在小组里点「投稿」审核。
+### AI 原生小组的上下文与记忆
 
-演示无需密钥或 CCB。回复、插画和文件均为预设，Build 可查看待机界面。演示使用独立的临时数据库，按 Ctrl+C 退出并清理。
+假设组员正在讨论蓝色和橙色两个展页。Mia 说「把这个改一下」时，助教需要先弄清她指哪一版，以及哪些要求已经得到小组确认。
 
-### 自己部署
+- **确定讨论对象。** 遇到这类简短指代，NeoHub 先保留草稿，供你选择一条公开消息、补充说明或不带历史发送。确认前不发消息，也不调用模型。更复杂的冲突由助教根据提示追问，仍需人工核对。
+- **选取对话。** 指定回复对象后，助教沿回复链读取最多 6 条公开消息。普通提问默认参考最近 8 条公开消息。私下问答和已删除的消息不会进入这段历史。选择「不带历史消息发送」仍可使用小组记忆和资料架。
+- **确认长期约定。** 组主或管理员在「小组记忆」中选择资料架笔记，预览并确认。每次提问最多附带 4 条，每条不超过 600 字。修改笔记后要重新确认。移除记忆后，原笔记仍可按问题检索。成员建议和助教回答不会自动成为约定。
 
-默认使用本地存储。使用 **MySQL 8.4** 时，请在创建管理员前按[部署说明](docs/mysql.md#中文部署说明)配置独立空库。有旧数据时，先停服备份，再运行 `npm run db:import:mysql`。
+| 管理员确认参展指南 | 修改后核对历史版本 |
+| --- | --- |
+| [![小组记忆中的笔记、确认人和日期](docs/media/zh/memory.webp)](docs/media/zh/memory.webp) | [![参展指南新增周五截止日期，旧版本保留原文](docs/media/zh/versions.webp)](docs/media/zh/versions.webp) |
 
-1. 保持 `FANTASY_HOST=127.0.0.1`。在开放注册前执行 `npm run admin:init -- you@example.com`，把邮箱换成自己的，按提示输入密码。重复执行不会重置密码或提升已有普通账号。
-2. 执行 `npm run dev` 并[登录](http://127.0.0.1:5173/login)。在侧栏进入后台，按需发放 Free 或 Pro 邀请码。首位管理员为 Pro，Build 语音、高清绘画和创建小组需要 Pro。
-3. 新安装默认无演示内容。可在首次启动前设置 `FANTASY_LAB_GROUP_SEEDS=1` 加载示例小组。旧的管理员邮箱配置只保留地址，已有角色沿用数据库记录。当前注册流程不验证邮箱所有权，对外开放前请限制注册。
+### 上下文复原与事件重播
 
-只做 Web 开发且 Electron 下载失败时，可以用 `ELECTRON_SKIP_BINARY_DOWNLOAD=1 npm ci`。运行桌面端前需补装对应的 Electron 二进制。
+**回看回答依据。** 点击新回答下方的「回答上下文」，可以查看本轮问题、当时选取的消息、提供给助教的资料和实际引用的版本。点击消息可以跳回原讨论。系统按当前权限重新读取记录，已删除的内容不会复现，改过的资料会标明版本变化。组主和管理员可以在笔记的「历史版本」中查看最近 20 个旧版本。
+
+例如，Mia 在助教回答后才把「周五前提交」写进参展指南。旧回答会提示资料已更新，组员可以核对当时的原文。要继续创作，点击「预览工作台简报」，删改后带到 Chat 或 Build。
+
+| 场景 | NeoHub 如何处理 |
+| --- | --- |
+| 断线后重新连接 | 小组按消息修订号补收可见的变更。任务按事件序号补收进度并跳过重复事件。重播只更新界面，不会重新执行工具。 |
+| 重新打开历史任务 | 服务端读取已保存的快照，按序应用后续事件，复原已记录的文本、工具步骤、文件记录和任务状态。 |
+| 模型连接短暂中断 | 在运行时会话可恢复且任务令牌仍然有效时，部分临时错误可触发最多两次续跑。 |
+| 执行任务的服务重启 | 已保存的进度可查，未完成的任务会标记为失败。先检查已生成的文件，再决定是否重试，避免重复执行已有外部影响的操作。 |
+
+<details>
+<summary>开发者如何验证重播？</summary>
+
+使用有权限的登录会话，向 `/api/groups/{slug}/events?after={rev}` 或 `/api/runs/{id}/events?after={seq}` 发起 SSE 请求，传入上次收到的修订号或事件序号。小组每次连接最多先返回 500 条消息变更，随后推送实时更新。小组消息保留当前状态，无法逐字重放旧回复或复原已删除的正文。
+
+</details>
+
+### Build 实时语音
+
+![Build、Node.js 语音中继、Seeduplex 与 CC 内核之间的音频、工具调用和任务事件时序](docs/media/zh/voice-flow.webp)
+
+麦克风按 20 毫秒分帧，发送 16 kHz 单声道 PCM 音频。Node.js 通过 `/api/lab/voice` 建立双向 WebSocket，转发语音和转写，客户端以 24 kHz 播放回复。语音服务密钥保存在服务端。
+
+当你说「把这张画做成一个展页」，Seeduplex 可以调用 `start_task`。Web 直接启动服务器任务，macOS 通过桌面桥接启动本机任务。通话可以继续，工作台会显示新文件，任务完成后语音助手会播报结果。
 
 ## 接入服务
 
@@ -174,7 +197,7 @@ cp -n .env.example .env.local
 
 | 能力 | 配置项 | 服务要求 |
 | --- | --- | --- |
-| Chat、Build 任务、小组助教 | `LLM_BASE_URL`、`LLMKEY`、`LLM_MODEL`、`FANTASY_MODELS` | 模型列表和兼容 OpenAI 的工具调用。示例中 `*` 允许上游模型，开放给用户前改成允许的模型 ID 列表 |
+| Chat、Build 任务、小组助教 | `LLM_BASE_URL`、`LLMKEY`、`LLM_MODEL`、`NEOHUB_MODELS` | 模型列表和兼容 OpenAI 的工具调用。示例中 `*` 允许上游模型，开放给用户前改成允许的模型 ID 列表 |
 | 画图、改图 | `IMAGE_API_URL`、`IMAGE_API_KEY`、`IMAGE_MODEL`、`IMAGE_EDIT_MODEL` | 支持 Images 生成、编辑和 Base64 图片返回。编辑模型留空时使用生成模型 |
 | Build 语音 | `SEEDUPLEX_API_KEY` | Seeduplex 实时语音服务，浏览器或客户端需麦克风权限 |
 
@@ -182,7 +205,7 @@ cp -n .env.example .env.local
 
 源码包只包含适配器、安装脚本和兼容补丁。体验预设演示用 `npm run demo`。小组助教可直接使用上面的语言模型服务，绘画使用图像服务。Chat 和 Build 的真实文件任务需要另装 CCB。
 
-先阅读[上游教育研究用途说明](https://github.com/claude-code-best/claude-code/blob/77a7934e15d69da13879112ed7db695c9ee7a52a/README_EN.md#license)。适用时，在执行任务的机器上准备 Git、Bun 1.3+ 和系统沙箱。完成 `npm ci` 后，在项目根目录执行以下命令。
+先阅读[上游教育研究用途说明](https://github.com/claude-code-best/claude-code/blob/77a7934e15d69da13879112ed7db695c9ee7a52a/README_EN.md#license)。适用时，在执行任务的机器上准备 Git、Bun 1.3.11+ 和系统沙箱。完成 `npm ci` 后，在项目根目录执行以下命令。
 
 ```sh
 npm run agent:prepare
@@ -192,12 +215,12 @@ npm run agent:prepare
 
 ## Web 与桌面端共用服务
 
-在项目目录先执行 `npm run build`，然后用 `npm start` 启动 [Web 与 API](http://127.0.0.1:3001)。另开终端执行 `npm run desktop`。桌面端从 `dist` 加载界面，修改前端后请重建。使用独立 HTTPS 服务时，在启动 Electron 的终端设置 `FANTASY_CLOUD_URL`，值只包含协议、主机和端口。
+在项目目录先执行 `npm run build`，然后用 `npm start` 启动 [Web 与 API](http://127.0.0.1:3001)。另开终端执行 `npm run desktop`。桌面端从 `dist` 加载界面，修改前端后请重建。使用独立 HTTPS 服务时，在启动 Electron 的终端设置 `NEOHUB_CLOUD_URL`，值只包含协议、主机和端口。
 
 - 账号、用量、小组和后台由服务端管理。Web 的会话和作品保存在本项目的 `.neohub/`。
 - 桌面会话和资料库保存在本机，工作目录默认是 `~/NeoHub`，应用数据在 `~/Library/Application Support/NeoHub`。桌面端可以引用本机文件。默认的询问模式会请求操作确认，完全访问模式可操作本机文件和网络。
-- 使用全新数据库。此版本已裁剪迁移脚本，不要把 `FANTASY_DATA_DIR` 指向原版数据。
-- 桌面活跃统计默认关闭，设置 `FANTASY_USAGE_REPORTS=1` 后发送到指定的自托管服务。Web 登录、注册与工作台活跃统计保存在本服务。
+- 使用全新数据库。此版本已裁剪迁移脚本，不要把 `NEOHUB_DATA_DIR` 指向原版数据。
+- 桌面活跃统计默认关闭，设置 `NEOHUB_USAGE_REPORTS=1` 后发送到指定的自托管服务。Web 登录、注册与工作台活跃统计保存在本服务。
 
 ![macOS 客户端工作台](docs/media/zh/mac.webp)
 
@@ -217,6 +240,8 @@ npm run agent:smoke
 
 ## 授权与分发
 
-这份快照用于本地评估，尚未选择项目许可证。当前 Agent 依赖的 CCB 在固定版本的 [README_EN.md](https://github.com/claude-code-best/claude-code/blob/77a7934e15d69da13879112ed7db695c9ee7a52a/README_EN.md#license) 中限定教育与研究用途。请在使用和分发前核查授权。源码归档排除了 CCB 运行时，保留了接入代码、构建脚本和补丁。桌面打包会嵌入运行时。
+原创代码按 [Apache-2.0](LICENSE) 发布。请查阅[授权边界](THIRD_PARTY.md)。当前 Agent 依赖的 CCB 在固定版本的 [README_EN.md](https://github.com/claude-code-best/claude-code/blob/77a7934e15d69da13879112ed7db695c9ee7a52a/README_EN.md#license) 中限定教育与研究用途。请在使用和分发前核查授权。源码归档排除了 CCB 运行时，保留了接入代码、构建脚本和补丁。桌面打包会嵌入运行时。
 
 源码分发时从已核查的 Git 提交生成归档。不要直接压缩装有依赖、密钥或用户记录的工作目录。详见[开源范围与发布前检查](docs/open-source-scope.md)。
+
+[Roadmap](ROADMAP.md) · [Security](SECURITY.md)

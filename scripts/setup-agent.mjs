@@ -51,7 +51,8 @@ try {
   const agentNodeReadPath = pinnedNode ? realpathSync(runtimeRoot) : dirname(agentNode)
   const bunCandidate = process.env.BUN_PATH || (existsSync(join(homedir(), '.bun', 'bin', 'bun')) ? join(homedir(), '.bun', 'bin', 'bun') : 'bun')
   const bunVersion = run(bunCandidate, ['--version'], { cwd: project, capture: true })
-  if (!/^1\.(?:[3-9]|[1-9]\d)\./.test(bunVersion) && !/^[2-9]\./.test(bunVersion)) throw new Error(`Bun >=1.3 is required; found ${bunVersion}`)
+  const [major, minor, patch] = bunVersion.split('.').map(Number)
+  if (!(major > 1 || (major === 1 && (minor > 3 || (minor === 3 && patch >= 11))))) throw new Error('Bun >=1.3.11 is required')
   if (!existsSync(source)) {
     const seed = process.env.CCB_SOURCE_SEED
     // Fetch only the reviewed revision. Never leave a half-cloned source

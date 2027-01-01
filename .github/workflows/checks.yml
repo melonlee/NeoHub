@@ -1,0 +1,65 @@
+name: Checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Check history for secrets
+        run: docker run --rm -v "$PWD:/code:ro" zricethezav/gitleaks:v8.24.3 git --redact=100 --no-banner /code
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+      - run: npm install --no-save --package-lock=false playwright-core@1.51.1 && node scripts/check-demo.mjs
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: docker compose up --build --wait --wait-timeout 90
+      - name: Verify Core without CCB
+        run: |
+          openssl rand -hex 20 | docker compose exec -T core npm run admin:init -- admin@example.test
+          curl -fsS http://127.0.0.1:3001/api/health
+          curl -fsS http://127.0.0.1:3001/login > /dev/null
+          docker compose exec -T core sh -c 'test ! -e .runtimes && test ! -f .env.local'
+      - if: always()
+        run: docker compose down -v
+  mysql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Test disposable MySQL databases
+        run: |
+          export MYSQL_USER=root MYSQL_HOST=127.0.0.1 MYSQL_PORT=3309
+          export MYSQL_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$MYSQL_PASSWORD"
+          docker run --name db -d -p 127.0.0.1:3309:3306 -e MYSQL_ROOT_PASSWORD="$MYSQL_PASSWORD" -e MYSQL_ROOT_HOST=% mysql:8.4
+          for i in {1..60}; do
+            docker exec db mysqladmin ping -h127.0.0.1 --silent && break
+            sleep 2
+          done
+          npm run test:mysql

@@ -54,7 +54,7 @@ export function AccountUsageDetails({ usage, language }) {
       {usage.voice && <div className="sidebar__usage-voice">
         <div className="sidebar__usage-row">
           <span>{zh ? 'Build 语音 · 本周' : 'Build voice · this week'}</span>
-          <strong>{usage.voice.limit ? `${formatExactTokens(usage.voice.used, language)} / ${formatExactTokens(usage.voice.limit, language)}` : (zh ? 'Pro 专享' : 'Pro only')}</strong>
+          <strong>{usage.voice.limit ? `${formatExactTokens(usage.voice.used, language)} / ${formatExactTokens(usage.voice.limit, language)}` : (zh ? '需创作者权限' : 'Creator access required')}</strong>
         </div>
         {usage.voice.limit > 0 && <UsageMeter used={usage.voice.used} limit={usage.voice.limit} voice />}
       </div>}
@@ -69,7 +69,7 @@ export function AccountUsageDetails({ usage, language }) {
             <strong>{zh ? `${usage.images.used} / ${usage.images.limit} 张` : `${usage.images.used} / ${usage.images.limit}`}</strong>
           </div>
           {usage.images.limit > 0 && <UsageMeter used={usage.images.used + (usage.images.reserved || 0)} limit={usage.images.limit} voice />}
-          <small>{zh ? `${weeklyImages ? '每 7 天重置' : '下个月 1 号重置'}${usage.images.hd ? '' : '，Pro 每月 50 张并可画高清'}` : `${weeklyImages ? 'Resets every 7 days' : 'Resets on the 1st'}${usage.images.hd ? '' : '. Pro draws 50 a month, in HD too'}`}</small>
+          <small>{zh ? `${weeklyImages ? '每 7 天重置' : '下个月 1 号重置'}${usage.images.hd ? '' : '，高清需创作者权限'}` : `${weeklyImages ? 'Resets every 7 days' : 'Resets on the 1st'}${usage.images.hd ? '' : '. HD requires creator access'}`}</small>
         </div>
       })()}
     </div>
@@ -341,7 +341,7 @@ export default function Sidebar({
             <small>{tagline('chat')}</small>
           </button>
           {onOpenLab && (
-            <button type="button" role="radio" aria-checked={labOpen} className="sidebar__mode-option" onClick={labOpen ? undefined : onOpenLab} title={`${buildLabel(zh)}${locked ? (zh ? '（Pro 专享）' : ' (Pro)') : ''}`}>
+            <button type="button" role="radio" aria-checked={labOpen} className="sidebar__mode-option" onClick={labOpen ? undefined : onOpenLab} title={`${buildLabel(zh)}${locked ? (zh ? '（需创作者权限）' : ' (Creator)') : ''}`}>
               <strong>Build</strong>
               <small>{tagline('build')}</small>
               <BuildMark user={user} />
@@ -375,7 +375,7 @@ export default function Sidebar({
             <strong id="mode-intro-title">{zh ? '两种工作方式，随时切换' : 'Two ways to work, switch any time'}</strong>
             <dl>
               <div><dt>Chat<span>{tagline('chat')}</span></dt><dd>{detail('chat')}</dd></div>
-              <div><dt>Build<span>{tagline('build')}</span>{locked && <sup className="build-mark build-mark--pro">PRO</sup>}</dt><dd>{detail('build')}</dd></div>
+              <div><dt>Build<span>{tagline('build')}</span>{locked && <sup className="build-mark build-mark--pro">{zh ? '创作者' : 'Creator'}</sup>}</dt><dd>{detail('build')}</dd></div>
             </dl>
             <div className="sidebar__mode-intro-actions">
               <button type="button" onClick={dismissIntro}>{zh ? '知道了' : 'Got it'}</button>
@@ -497,7 +497,7 @@ export default function Sidebar({
             >
               <span className="sidebar__avatar-wrap">
                 <span className="sidebar__avatar" aria-hidden="true">{account.initials}</span>
-                <span className={`sidebar__plan-badge${user.plan === 'pro' ? '' : ' is-free'}`}>{user.plan === 'pro' ? 'PRO' : 'FREE'}</span>
+                <span className={`sidebar__plan-badge${user.plan === 'pro' ? '' : ' is-free'}`}>{user.plan === 'pro' ? (zh ? '创作者' : 'Creator') : (zh ? '成员' : 'Member')}</span>
               </span>
               <span className="account-user">
                 <strong title={account.title}>{account.title || text('nav.account', 'Account')}</strong>

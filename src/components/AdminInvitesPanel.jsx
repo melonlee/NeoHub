@@ -51,12 +51,12 @@ export default function AdminInvitesPanel({ language = 'zh' }) {
 
   return <>
     <div className="admin-users__toolbar">
-      <div><h2>{zh ? '邀请码' : 'Invite codes'}</h2><p>{zh ? `共 ${result.total} 个 · 默认生成免费会员邀请码` : `${result.total} codes · new codes open the free tier by default`}</p></div>
+      <div><h2>{zh ? '邀请码' : 'Invite codes'}</h2><p>{zh ? `共 ${result.total} 个 · 默认生成成员邀请码` : `${result.total} codes · new codes open the free tier by default`}</p></div>
       <div className="admin-invites__actions">
         <label><span className="sr-only">{zh ? '生成数量' : 'How many'}</span><input type="number" min={1} max={50} value={count} onChange={event => setCount(event.target.value)} /></label>
         <label><span className="sr-only">{zh ? '会员等级' : 'Tier'}</span><select value={plan} onChange={event => setPlan(event.target.value)}>
-          <option value="free">{zh ? '免费会员' : 'Free'}</option>
-          <option value="pro">Pro</option>
+          <option value="free">{zh ? '成员' : 'Member'}</option>
+          <option value="pro">{zh ? '创作者' : 'Creator'}</option>
         </select></label>
         <button type="button" className="admin-invites__generate" disabled={Boolean(busy) || !(Number(count) >= 1 && Number(count) <= 50)} onClick={generate}>{busy === 'generate' ? '…' : zh ? '生成邀请码' : 'Generate'}</button>
       </div>
@@ -69,7 +69,7 @@ export default function AdminInvitesPanel({ language = 'zh' }) {
       {loading ? <tr><td colSpan={columns.length} className="admin-users__empty" role="status">{zh ? '正在加载…' : 'Loading…'}</td></tr>
         : result.invites.length ? result.invites.map(invite => <tr key={invite.code}>
           <td><code className="admin-invites__code">{invite.code}</code> <button type="button" className="admin-invites__copy" onClick={() => copy(invite.code)}>{copied === invite.code ? (zh ? '已复制' : 'Copied') : (zh ? '复制' : 'Copy')}</button></td>
-          <td>{invite.plan === 'pro' ? 'Pro' : 'Free'}</td>
+          <td>{invite.plan === 'pro' ? (zh ? '创作者' : 'Creator') : (zh ? '成员' : 'Member')}</td>
           <td><span className={`admin-users__status ${invite.status === 'unused' ? 'is-active' : ''}`}>{labels[invite.status]}</span></td>
           <td>{formatDate(invite.createdAt)}</td>
           <td>{invite.usedBy ? <><strong>{invite.usedBy.displayName || '—'}</strong><span className="admin-users__email">{invite.usedBy.email}</span></> : '—'}</td>

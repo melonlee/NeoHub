@@ -19,11 +19,11 @@ const imagesExceeded = (plan, remaining, cadence = 'month') => {
   const reset = cadence === 'week' ? '下周重置' : '下个月 1 号重置'
   return httpError(402, 'IMAGE_QUOTA_EXCEEDED', remaining > 0
     ? `${span}还能画 ${remaining} 张，这次要画的张数超出了，少画几张再试。`
-    : plan === 'pro' ? `${span}的画图次数用完了，${reset}。` : `${span}的画图次数用完了。${reset}，升级 Pro 每月可以画 50 张。`)
+    : plan === 'pro' ? `${span}的画图次数用完了，${reset}。` : `${span}的画图次数用完了。${reset}，可联系管理员调整额度。`)
 }
 const voiceExceeded = plan => plan === 'pro'
   ? httpError(402, 'VOICE_QUOTA_EXCEEDED', '本周的 Build 语音额度已用完，下周重置后可以继续。')
-  : httpError(402, 'VOICE_NOT_INCLUDED', 'Build 语音是 Pro 权益，升级 Pro 后即可使用。')
+  : httpError(402, 'VOICE_NOT_INCLUDED', '请联系管理员开通 Build 语音权限。')
 const quotaExceeded = (available, required) => httpError(402, 'TOKEN_QUOTA_EXCEEDED', required == null
   ? '额度用完了，这次对话先停在这里。下周额度重置后可以继续。'
   : `剩下的额度不够这一步使用（还剩 ${available} token，这一步需要 ${required} token）。请等待下周重置或联系管理员。`)

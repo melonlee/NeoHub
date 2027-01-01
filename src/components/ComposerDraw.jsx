@@ -62,7 +62,7 @@ export function DrawOptions({ settings, onChange, hd, disabled, zh }) {
     <div className="composer-draw-group"><span>{zh ? '比例' : 'Shape'}</span>{DRAW_RATIOS.map(ratio => <React.Fragment key={ratio}>{pill(settings.ratio === ratio, ratio, () => set({ ratio }))}</React.Fragment>)}</div>
     <div className="composer-draw-group"><span>{zh ? '清晰度' : 'Quality'}</span>
       {pill(settings.clarity === 'standard', zh ? '标准' : 'Standard', () => set({ clarity: 'standard' }), { title: zh ? '约 100 万像素，十几秒到一分钟' : 'About 1 megapixel, under a minute' })}
-      {pill(settings.clarity === 'hd' && hd, zh ? '高清' : 'HD', () => set({ clarity: 'hd' }), { locked: !hd, title: hd ? (zh ? '2K，细节更多，可能要几分钟' : '2K with more detail; can take a few minutes') : (zh ? '高清是 Pro 权益' : 'HD is a Pro benefit'), badge: !hd && <small className="composer-draw-pro">PRO</small> })}
+      {pill(settings.clarity === 'hd' && hd, zh ? '高清' : 'HD', () => set({ clarity: 'hd' }), { locked: !hd, title: hd ? (zh ? '2K，细节更多，可能要几分钟' : '2K with more detail; can take a few minutes') : (zh ? '高清需要创作者权限' : 'HD requires creator access'), badge: !hd && <small className="composer-draw-pro">{zh ? '创作者' : 'Creator'}</small> })}
     </div>
     <div className="composer-draw-group"><span>{zh ? '张数' : 'Pictures'}</span>{[1, 2, 4].map(count => <React.Fragment key={count}>{pill(settings.count === count, String(count), () => set({ count }))}</React.Fragment>)}</div>
     <div className="composer-draw-group composer-draw-group--styles"><span>{zh ? '风格' : 'Style'}</span>{STYLES.map(([id, labelZh, labelEn]) => <React.Fragment key={id}>{pill(settings.style === id, zh ? labelZh : labelEn, () => set({ style: id }))}</React.Fragment>)}</div>

@@ -74,7 +74,7 @@ export default function AdminLabGroupsPanel({ language = 'zh' }) {
   return (
     <section className="admin-requests admin-lab-groups" aria-label={zh ? '兴趣小组管理' : 'Interest group management'}>
       <div className="admin-users__toolbar">
-        <div><h2>{zh ? '兴趣小组' : 'Interest groups'}</h2><p>{zh ? `Pro 用户申请创建，通过后上线并分配教室编号 · ${result.counts.pending || 0} 个待审核` : `Pro members apply; approval opens the group and assigns its room · ${result.counts.pending || 0} pending`}</p></div>
+        <div><h2>{zh ? '兴趣小组' : 'Interest groups'}</h2><p>{zh ? `创作者申请创建，通过后上线并分配教室编号 · ${result.counts.pending || 0} 个待审核` : `Creators apply; approval opens the group and assigns its room · ${result.counts.pending || 0} pending`}</p></div>
         <label><input type="search" aria-label={zh ? '搜索小组名、链接或邮箱' : 'Search name, link or email'} value={query} onChange={event => { setQuery(event.target.value); setError('') }} disabled={busy} placeholder={zh ? '搜索小组名、链接或邮箱' : 'Search name, link or email'} maxLength={200} /></label>
       </div>
       <div className="admin-invites__filters" role="group" aria-label={zh ? '按状态筛选' : 'Filter by status'}>

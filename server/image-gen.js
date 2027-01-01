@@ -14,7 +14,7 @@ export const MAX_IMAGE_PROMPT = 2000
 const MAX_REFERENCE_BYTES = 12 * 1024 * 1024
 
 // Every edge a multiple of 16 and 0.65–8.3 megapixels, as gpt-image-2.5 requires.
-// 标准 is about one megapixel at medium quality; 高清 is 2K at high quality (Pro).
+// 标准 is about one megapixel at medium quality; 高清 is 2K at high quality (Creator).
 export const IMAGE_SIZES = {
   '1:1': { standard: '1024x1024', hd: '2048x2048' },
   '3:4': { standard: '1008x1344', hd: '1536x2048' },
@@ -43,7 +43,7 @@ export function imageRequest(body = {}, { plan = 'free' } = {}) {
   if (prompt.length > MAX_IMAGE_PROMPT) throw httpError(400, 'IMAGE_PROMPT_TOO_LONG', `描述太长了，请控制在 ${MAX_IMAGE_PROMPT} 字以内。`)
   const ratio = Object.hasOwn(IMAGE_SIZES, body.ratio) ? body.ratio : '1:1'
   const clarity = body.clarity === 'hd' ? 'hd' : 'standard'
-  if (clarity === 'hd' && plan !== 'pro') throw httpError(402, 'IMAGE_HD_PRO', '高清是 Pro 权益，免费账号可以先用标准清晰度。')
+  if (clarity === 'hd' && plan !== 'pro') throw httpError(402, 'IMAGE_HD_PRO', '高清需要创作者权限，可先使用标准清晰度。')
   const count = Number.isInteger(body.count) ? body.count : 1
   if (count < 1 || count > MAX_IMAGE_COUNT) throw httpError(400, 'INVALID_IMAGE_COUNT', `一次可以画 1 到 ${MAX_IMAGE_COUNT} 张。`)
   const style = Object.hasOwn(IMAGE_STYLES, body.style) ? body.style : 'none'
@@ -173,7 +173,7 @@ export function createCloudImageProvider({ url, token, timeoutMs = 400_000, fetc
 export function clientImageSize(size, plan) {
   const entry = Object.values(IMAGE_SIZES).find(value => value.standard === size || value.hd === size)
   if (!entry) throw httpError(400, 'INVALID_IMAGE_SIZE', '不支持这个尺寸。')
-  if (entry.hd === size && plan !== 'pro') throw httpError(402, 'IMAGE_HD_PRO', '高清是 Pro 权益，免费账号可以先用标准清晰度。')
+  if (entry.hd === size && plan !== 'pro') throw httpError(402, 'IMAGE_HD_PRO', '高清需要创作者权限，可先使用标准清晰度。')
   return { size, quality: entry.hd === size ? QUALITY.hd : QUALITY.standard }
 }
 

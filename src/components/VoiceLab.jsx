@@ -25,7 +25,7 @@ const ERRORS = {
   VOICE_UNAVAILABLE: { zh: 'Build 语音暂时用不了，可以先用 Chat 打字。', en: 'Build voice is not configured on this server.' },
   VOICE_BUSY: { zh: '你已经在另一个窗口开启了 Build。', en: 'Build is already open in another window.' },
   TOKEN_QUOTA_EXCEEDED: { zh: '本周额度已用完，下周重置。', en: 'Your allowance resets next week.' },
-  VOICE_NOT_INCLUDED: { zh: 'Build 语音是 Pro 功能，开通 Pro 后就能用。', en: 'Build voice comes with Pro.' },
+  VOICE_NOT_INCLUDED: { zh: '请联系管理员开通 Build 语音权限。', en: 'Build voice requires creator access.' },
   VOICE_QUOTA_EXCEEDED: { zh: '本周的 Build 语音额度已用完，下周重置后可以继续。', en: 'This week’s Build voice allowance is used up.' },
 }
 
@@ -300,8 +300,8 @@ export default function VoiceLab({ brief = '', language = 'zh', onClose, onTaskP
           {replyText ? <p className="voice-lab__reply">{replyText}</p> : locked ? (
             // Free accounts see what Build is for before anything can fail on them.
             <p className="voice-lab__hint">
-              <strong>{zh ? 'Build 是 Pro 功能' : 'Build comes with Pro'}</strong>
-              <span>{zh ? '请联系管理员为账号启用 Pro。' : 'Ask your administrator to enable Pro for your account.'}</span>
+              <strong>{zh ? 'Build 需要创作者权限' : 'Build requires creator access'}</strong>
+              <span>{zh ? '请联系管理员为账号开通创作者权限。' : 'Ask your administrator to grant creator access.'}</span>
             </p>
           ) : (
             <p className="voice-lab__hint">

@@ -609,7 +609,7 @@ export function createLabGroups({ db, dataDir, provider, tokenQuota, skills, mod
 
     apply(user, input) {
       requireUser(user)
-      if (user.plan !== 'pro') fail(403, 'PRO_REQUIRED', '只有 Pro 用户可以申请创建小组。')
+      if (user.plan !== 'pro') fail(403, 'PRO_REQUIRED', '只有 创作者可以申请创建小组。')
       const slug = typeof input.slug === 'string' ? input.slug.trim() : ''
       if (!SLUG.test(slug) || RESERVED_SLUGS.has(slug)) fail(400, 'INVALID_GROUP_SLUG', '链接只能用小写字母、数字和连字符，3 到 32 位，且不能以连字符开头或结尾。')
       const fields = groupFields(input)

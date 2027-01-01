@@ -177,7 +177,7 @@ function EmptyRoom({ zh, workspace, navigate }) {
       <span className="lab-room__lamp" aria-hidden="true" />
       <span className="lab-plate lab-plate--empty" aria-hidden="true">
         <span className="lab-plate__no">+</span>
-        <span className="lab-plate__text"><span className="lab-plate__name">{zh ? '空教室' : 'Empty room'}</span><span className="lab-plate__sub">{zh ? 'Pro 用户可以申请' : 'For Pro members'}</span></span>
+        <span className="lab-plate__text"><span className="lab-plate__name">{zh ? '空教室' : 'Empty room'}</span><span className="lab-plate__sub">{zh ? '创作者可以申请' : 'For Creators'}</span></span>
       </span>
       <span className="lab-door lab-door--empty" aria-hidden="true"><span className="lab-door__cta"><PlusIcon size={20} />{zh ? '申请开一间' : 'Open one'}</span></span>
       <span className="lab-paper" aria-hidden="true"><span>{zh ? '管理员审核通过后开门。' : 'Opens once an admin approves it.'}</span><span className="lab-paper__muted">{zh ? '每人同时最多一个申请' : 'One application at a time'}</span></span>
@@ -219,7 +219,7 @@ function GroupCorridor({ zh, language, user, workspace, navigate, onLogin, tab, 
               {!workspace && <span className="lab-lobby__eyebrow">{zh ? '兴趣小组' : 'Interest Groups'}{groups.length > 0 && (zh ? ` · ${groups.length} 间教室开放中` : ` · ${groups.length} rooms open`)}</span>}
               <h1>{workspace ? (zh ? '兴趣小组' : 'Interest Groups') : (zh ? '找到同样着迷的人，一起把一件事研究透' : 'Dig into one thing, together')}</h1>
               <p>{zh ? '沿着走廊找一间教室。每间都有整理好的资料架，也有随时能问的助教。' : 'Walk the corridor and pick a room. Each has a curated shelf and an assistant you can ask any time.'}</p>
-              {user && <button type="button" className="lab-button lab-button--dark" onClick={() => navigate('/groups/new')}><PlusIcon size={16} />{zh ? '申请创建小组' : 'Start a group'}<span className="lab-pro">PRO</span></button>}
+              {user && <button type="button" className="lab-button lab-button--dark" onClick={() => navigate('/groups/new')}><PlusIcon size={16} />{zh ? '申请创建小组' : 'Start a group'}<span className="lab-pro">{zh ? '创作者' : 'Creator'}</span></button>}
             </div>
             {boardGroups.length > 0 && <Directory zh={zh} groups={boardGroups} counted={listed} field={field} onField={setField} />}
           </div>
@@ -299,8 +299,8 @@ function GroupApply({ zh, language, user, navigate, resubmit, isSidebarOpen, onT
       <div className="lab-groups__scroll">
         <form className="lab-apply" onSubmit={submit} noValidate>
           <h1>{resubmit ? (zh ? '修改后重新提交' : 'Edit and resubmit') : (zh ? '申请创建兴趣小组' : 'Apply to start an interest group')}</h1>
-          <p className="lab-apply__lede">{zh ? 'Pro 用户可以申请。管理员审核通过后小组上线，结果会出现在「我加入的」里。' : 'Pro members can apply. Once an admin approves it, the group opens and the result shows under Mine.'}</p>
-          {!canApply && <p className="lab-notice">{zh ? '只有 Pro 用户可以申请创建小组。' : 'Only Pro members can start a group.'}</p>}
+          <p className="lab-apply__lede">{zh ? '创作者可以申请。管理员审核通过后小组上线，结果会出现在「我加入的」里。' : 'Creators can apply. Once an admin approves it, the group opens and the result shows under Mine.'}</p>
+          {!canApply && <p className="lab-notice">{zh ? '只有 创作者可以申请创建小组。' : 'Only Creators can start a group.'}</p>}
           {failure && <p className="lab-groups__error" id="lab-apply-error" role="alert">{failure.message}</p>}
           {!resubmit && canApply && <TemplateImport zh={zh} form={form} setForm={setForm} />}
           <fieldset className="lab-apply__fields" disabled={busy || loading || !canApply}>

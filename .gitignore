@@ -52,3 +52,4 @@ __pycache__/
 *token*.json
 secrets/
 *.local
+.env.local.*

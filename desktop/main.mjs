@@ -30,7 +30,7 @@ app.setAboutPanelOptions({ applicationName: APP_NAME })
 app.commandLine.appendSwitch('lang', zh ? 'zh-CN' : 'en-US')
 const here = dirname(fileURLToPath(import.meta.url))
 const appRoot = join(here, '..') // the project in development; Contents/Resources/app when packaged
-const server = new URL(process.env.FANTASY_CLOUD_URL || 'http://127.0.0.1:3001')
+const server = new URL(process.env.NEOHUB_CLOUD_URL || process.env.FANTASY_CLOUD_URL || 'http://127.0.0.1:3001')
 const local = ['127.0.0.1', 'localhost', '[::1]'].includes(server.hostname)
 if (server.protocol !== 'https:' && !(local && server.protocol === 'http:')) throw new Error('FANTASY_CLOUD_URL must use HTTPS or localhost')
 if (server.username || server.password || server.pathname !== '/' || server.search || server.hash) throw new Error('FANTASY_CLOUD_URL must be a server origin')
@@ -236,7 +236,7 @@ app.whenReady().then(async () => {
   registerLibraryBridge()
   registerExportBridge()
   await openWindow()
-  if (process.env.FANTASY_USAGE_REPORTS === '1') {
+  if ((process.env.NEOHUB_USAGE_REPORTS ?? process.env.FANTASY_USAGE_REPORTS) === '1') {
     createUsageReporter({ cloudUrl: CLOUD_URL, dataDir: app.getPath('userData'), version: appVersion, arch: process.arch, token: () => accountToken, idleSeconds: () => powerMonitor.getSystemIdleTime() }).start()
   }
 })

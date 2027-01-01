@@ -1,7 +1,7 @@
 {
   "name": "neohub",
   "private": true,
-  "version": "0.1.4",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "node scripts/dev.mjs",
@@ -21,7 +21,9 @@
     "demo": "npm run build && node scripts/demo.mjs",
     "test:runtime": "node --test tests/runtime-contract.test.mjs",
     "test:demo": "npm run build && node scripts/check-demo.mjs",
-    "test:mysql": "NEOHUB_TEST_MYSQL=1 node --test --test-concurrency=2 tests/mysql.test.mjs tests/bootstrap-admin.test.mjs tests/model-quota-settlement.test.mjs tests/lab-groups.test.mjs tests/admin-console.test.mjs tests/analytics.test.mjs tests/library.test.mjs tests/invite-requests.test.mjs tests/image-gen.test.mjs tests/voice-lab.test.mjs tests/token-quota.test.mjs tests/client-api.test.mjs tests/desktop-voice.test.mjs"
+    "test:mysql": "NEOHUB_TEST_MYSQL=1 node --test --test-concurrency=2 tests/mysql.test.mjs tests/bootstrap-admin.test.mjs tests/model-quota-settlement.test.mjs tests/lab-groups.test.mjs tests/admin-console.test.mjs tests/analytics.test.mjs tests/library.test.mjs tests/invite-requests.test.mjs tests/image-gen.test.mjs tests/voice-lab.test.mjs tests/token-quota.test.mjs tests/client-api.test.mjs tests/desktop-voice.test.mjs",
+    "configure": "node scripts/configure.mjs",
+    "doctor": "node scripts/configure.mjs --check"
   },
   "engines": {
     "node": ">=20.12"
@@ -47,5 +49,6 @@
     "electron": "^41.10.6",
     "electron-builder": "^26.0.12",
     "vite": "^5.4.10"
-  }
+  },
+  "license": "Apache-2.0"
 }

@@ -30,3 +30,9 @@ Export `createRuntime()` from a local ES module. Wrap the adapter in a determini
 | Rejected event callback | Rejection propagates and leaves no output |
 
 These tests exercise the deterministic fixture. Production adapters also need isolation, resource limits, model access controls and integration tests for their own session and tool semantics. The demo is in-process and must never run user-supplied code.
+
+## Native runtime design (deferred)
+
+The first prototype should expose bounded read, write and edit operations on isolated per-run inputs and outputs. Use the existing per-run gateway with its token and caller quota, explicit write approval, and a cancellation signal before publishing. Only archive files after validation. No shell, outbound network or cross-group tools by default. Test rollback, symlinks, size limits, concurrent cancellation and recovery in the contract suite before enabling an adapter. No native executor is selected by this release.
+
+独立内核处于设计阶段。首版计划只在隔离任务目录读写，按任务鉴权、确认写入、检查大小和路径、支持取消，验证后再归档。当前没有启用独立执行器。

@@ -33,7 +33,14 @@ function quotaNumber(value, name, fallback) {
 }
 
 export function loadConfig({ root = PROJECT_ROOT, env = process.env } = {}) {
-  const values = { ...envFile(resolve(root, '.env')), ...envFile(resolve(root, '.env.local')), ...env }
+  // Resolve aliases per layer so process overrides win even across a rename.
+  const values = {}
+  for (const layer of [envFile(resolve(root, '.env')), envFile(resolve(root, '.env.local')), env]) {
+    Object.assign(values, layer)
+    for (const [name, value] of Object.entries(layer)) {
+      if (name.startsWith('NEOHUB_')) values['FANTASY_' + name.slice(7)] = value
+    }
+  }
   // Never send self-hosted credentials to an implicit third-party gateway.
   // Select a complete provider profile. Never pair a new key with a legacy URL or vice versa.
   const llmKey = values.LLMKEY ?? values.llmkey
@@ -82,7 +89,7 @@ export function loadConfig({ root = PROJECT_ROOT, env = process.env } = {}) {
         : values.FANTASY_MODELS?.trim() ? values.FANTASY_MODELS.split(',').map(id => id.trim()).filter(Boolean) : DEFAULT_ALLOWED_MODELS,
       timeoutMs: number(values.MODEL_CROSS_TIMEOUT_MS, 120_000, 1000, 600_000),
       reasoningEffort: ['low', 'medium', 'high'].includes(values.MODEL_CROSS_REASONING_EFFORT) ? values.MODEL_CROSS_REASONING_EFFORT : undefined,
-      apiFormat: ['chat-completions', 'responses'].includes(values.MODEL_CROSS_API_FORMAT) ? values.MODEL_CROSS_API_FORMAT : 'chat-completions',
+      apiFormat: (values.LLM_API_FORMAT || values.MODEL_CROSS_API_FORMAT) === 'responses' ? 'responses' : 'chat-completions',
     },
     runtime: {
       command: values.FANTASY_CCB_COMMAND || manifest.command || '',
