@@ -1,11 +1,11 @@
 import Database from 'better-sqlite3'
 import { join } from 'node:path'
-import { baseline, groupContext, collaboration, intelligence } from './baseline.js'
+import { baseline, groupContext, collaboration, intelligence, automations } from './baseline.js'
 import { connectMysql } from './connection.js'
 
 // Parent tables precede their children in the baseline. Never use table or
 // column names supplied by a local database as SQL identifiers on the server.
-const tables = [...baseline, ...groupContext, ...collaboration, ...intelligence].map(statement => statement.match(/^CREATE TABLE IF NOT EXISTS (\w+)/)[1])
+const tables = [...baseline, ...groupContext, ...collaboration, ...intelligence, ...automations].map(statement => statement.match(/^CREATE TABLE IF NOT EXISTS (\w+)/)[1])
 
 export function importLocalDatabase({ dataDir, mysql }) {
   if (!mysql) throw new Error('Set NEOHUB_DB=mysql before importing')

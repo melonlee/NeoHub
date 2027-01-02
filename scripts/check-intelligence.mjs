@@ -13,9 +13,13 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true })
 
 async function check(zh, desktop) {
   const t = (cn, en) => (zh ? cn : en)
-  const demo = await startDemo('starlight',t('zh','en'))
+  const demo = await startDemo('starlight', t('zh', 'en'))
   const temp = await mkdtemp(join(tmpdir(), 'nh-proxy-'))
-  const page = await browser.newPage({ locale: t('zh-CN', 'en-US'), viewport: { width: 1440, height: 1100 }, deviceScaleFactor:out?2:1 })
+  const page = await browser.newPage({
+    locale: t('zh-CN', 'en-US'),
+    viewport: { width: 1440, height: 1100 },
+    deviceScaleFactor: out ? 2 : 1,
+  })
   page.setDefaultTimeout(8000)
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
@@ -44,8 +48,12 @@ async function check(zh, desktop) {
       if (!out) return
       await page.evaluate(() => document.fonts.ready)
       await page.waitForTimeout(300)
-      await page.locator('.lab-toast').waitFor({state:'hidden'})
-      await page.locator(name==='intelligence'?'.nh-admin':'.lab-dialog').screenshot({ path: join(out, t('zh', 'en') + name + '.png') })
+      await page.locator('.lab-toast').waitFor({ state: 'hidden' })
+      await page
+        .locator(
+          name === 'auto-admin' ? '.nh-auto-admin' : name === 'intelligence' ? '.nh-admin' : '.lab-dialog',
+        )
+        .screenshot({ path: join(out, t('zh', 'en') + name + '.png') })
     }
     const btn = (name) => page.getByRole('button', { name, exact: true })
     const el = (s) => page.locator(s)
@@ -82,7 +90,9 @@ async function check(zh, desktop) {
     await save('intelligence')
     await page.goto(url)
     await btn(t('知识图谱', 'Knowledge graph')).waitFor()
-    await el('textarea[aria-label]').first().fill(t('@Nova 什么时候交画？', '@Nova When should I send my painting?'))
+    await el('textarea[aria-label]')
+      .first()
+      .fill(t('@Nova 什么时候交画？', '@Nova When should I send my painting?'))
     await el('.lab-send').click()
     await btn(t('回答上下文', 'Answer context')).last().click()
     await el('.lab-dialog')
@@ -107,7 +117,10 @@ async function check(zh, desktop) {
     await btn(t('移除记忆', 'Remove from memory')).waitFor()
     await close()
     const memory = (await request(path + 'memory')).items[0]
-    const p = await request(path + 'projects', { action: 'create', title: t('春季画展', 'Spring exhibition') })
+    const p = await request(path + 'projects', {
+      action: 'create',
+      title: t('春季画展', 'Spring exhibition'),
+    })
     const project = path + 'projects/' + p.id
     const { tasks } = await request(project, {
       action: 'task',
@@ -136,6 +149,73 @@ async function check(zh, desktop) {
       .getByText(/领取人|Assigned to/)
       .first()
       .waitFor()
+    await close()
+    await page.goto(base + '/admin/groups')
+    if (out) await page.setViewportSize({ width: 1440, height: 1500 })
+    await el('.nh-auto-admin > summary').click()
+    const switches = el('.nh-auto-admin input[type=checkbox]')
+    await switches.first().check()
+    await switches.nth(4).check()
+    await switches.nth(5).check()
+    await btn(t('保存自动化设置', 'Save automations')).click()
+    await el('.nh-auto-admin [role=status]')
+      .filter({ hasText: /已保存|Saved/ })
+      .waitFor()
+    await save('auto-admin')
+    await page.goto(url)
+    const auto = path + 'automations'
+    const create = {
+      action: 'create',
+      kind: 'build',
+      name: t('画廊页面', 'Gallery page'),
+      trigger: 'manual',
+      goal: t('生成画廊首页 HTML', 'Create the gallery home page in HTML'),
+    }
+    const build = (await request(auto, create)).jobs[0]
+    let result
+    for (let i = 0; i < 80; i++) {
+      result = (await request(auto)).jobs[0].history[0]
+      if (result.state !== 'running' && result.state !== 'queued') break
+      await page.waitForTimeout(100)
+    }
+    assert.equal(result.state, 'delivered', result.code)
+    assert.ok(result.files > 0)
+    if (!desktop) {
+      const tasks = await request('conversations/' + result.conversationId + '/runs')
+      assert.equal(tasks.runs[0].origin, 'build')
+      assert.ok(tasks.runs[0].artifacts.length > 0)
+    }
+    await request(auto, {
+      action: 'create',
+      kind: 'maintenance',
+      name: t('检查资料一致性', 'Check the guidelines'),
+      trigger: 'event',
+    })
+    await btn(t('自动化', 'Automations')).click()
+    await btn(t('新建自动化', 'New automation')).click()
+    await el('.nh-auto-form input[maxlength="64"]').fill(t('每日策展简报', 'Daily gallery briefing'))
+    await el('.nh-auto-form textarea').fill(
+      t('整理投稿时间和待确认事项', 'Summarize submission dates and open questions'),
+    )
+    await btn(t('开启自动化', 'Start automation')).click()
+    const card = el('.nh-auto-card').first()
+    await card.getByRole('button', { name: t('立即运行', 'Run now') }).click()
+    await el('.nh-auto-review textarea').waitFor()
+    if (out) await page.setViewportSize({ width: 1440, height: 1600 })
+    await save('automations')
+    await card.getByRole('button', { name: t('确认入库', 'Save to shelf'), exact: true }).click()
+    await el('.nh-auto-tag.saved').waitFor()
+    await card.getByRole('button', { name: t('暂停', 'Pause') }).click()
+    await btn(t('恢复', 'Resume')).click()
+    await btn(t('免打扰', 'Quiet hours')).click()
+    await el('.nh-auto input[type=checkbox]').check()
+    await el('.nh-auto button')
+      .filter({ hasText: /^保存$|^Save$/ })
+      .click()
+    await el('.nh-auto-card').first().waitFor()
+    assert.equal((await request(auto)).preferences.mute, true)
+    await request(auto, { action: 'remove', id: build.id })
+    console.log('Verified scheduled settings, review, pause, quiet hours and sandboxed Build delivery')
     assert.deepEqual(errors, [])
     console.log(
       'Verified',

@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { AutomationNotice } from './components/AutomationNotice'
 import Sidebar from './components/Sidebar'
 const ChatView = lazy(() => import('./components/ChatView'))
 const NewChatView = lazy(() => import('./components/NewChatView'))
@@ -828,6 +829,7 @@ export function AppShell() {
         : <Sidebar {...sharedProps} isMobile={isMobile} onCloseSidebar={handleCloseSidebar} />)}
       <section ref={contentRef} id="chat-content" tabIndex={-1} className="app-shell__content">
         <Suspense fallback={<div className="account-loading" role="status">{language === 'zh' ? '正在加载…' : 'Loading…'}</div>}><ViewPlaceholder key={view === 'new' ? `new-${newChatRevision}` : ['library', 'admin', 'groups'].includes(view) ? view : `${view}-${activeConversation}`} {...sharedProps} /></Suspense>
+        {user&&<AutomationNotice key={user.id} user={user} zh={language==='zh'}/>}
         {isLabOpen && user && (view === 'new' || view === 'chat') && <Suspense fallback={null}><VoiceLab key={user.id} brief={groupBrief} language={language} onClose={handleCloseLab} onTaskPending={task => setPendingLabTasks(list => [...list.filter(item => item.runId !== task.runId), task])} closing={labPhase === 'closing'} exitRequest={labExitRequest} locked={buildLocked(user)} /></Suspense>}
         {/* A light leak sweeping the whole content area; re-keyed so it plays on entry and on exit. */}
         {labNotice && (

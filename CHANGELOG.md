@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+- Added [Always-on Groups](docs/automations.md) with persistent schedules, change checks, owner review and quiet hours on Web and macOS.
+- Added discussion digests, knowledge checks, public page monitoring, private server Build runs and Mac handoff with local confirmation.
+- Added administrator controls, concurrency and daily caps, audit history and restart checks. Back up before migrating SQLite or MySQL. Keep one server running per database. Automation is disabled by default.
+
 ## 0.5.0
 
 - Added opt-in hybrid retrieval, evidence-backed memory suggestions and a member-only knowledge graph on Web and macOS.

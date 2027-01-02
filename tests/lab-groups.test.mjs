@@ -1,3 +1,4 @@
+import { nextDue, quietNow } from '../server/automation-work.js'
 import { testMysql } from './mysql-fixture.mjs'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -28,7 +29,7 @@ function fakeProvider(calls) {
   }
 }
 
-async function fixture(t, intelligence) {
+async function fixture(t, intelligence, runtime) {
   const root = await mkdtemp(join(tmpdir(), 'fantasy-groups-'))
   const dataDir = join(root, 'data')
   const calls = []
@@ -40,7 +41,7 @@ async function fixture(t, intelligence) {
     runtime: {}, maxConcurrentRuns: 1, maxModelCalls: 5, maxTokens: 10000, maxOutputTokens: 1000,
     auth: { adminEmails: ['admin@example.com'], allowGuests: false },
   }, {
-    runtime: { check: async () => ({ available: true }) },
+    runtime: runtime || { check: async () => ({ available: true }) },
     provider: fakeProvider(calls),
     linkSnapshot: async url => { snapshots.push(url); return { url, title: 'AKShare 文档', description: '开源的 Python 金融数据接口库', text: '日线行情接口的 adjust 参数：qfq 为前复权，hfq 为后复权。' } },
   })
@@ -397,8 +398,8 @@ test('example groups are written once, with answers citing their own shelf', asy
   assert.ok(shelf.includes(answer.savedResourceId), 'the featured answer is on the shelf')
 })
 
-const workflow = async (t, intelligence) => {
-  const c = await fixture(t, intelligence)
+const workflow = async (t, intelligence, runtime) => {
+  const c = await fixture(t, intelligence, runtime)
   const group = await liveGroup(c)
   const api = (cookie, path, body, method) => c.request('/api/groups/quant-lab' + path, { cookie, body, method })
   await api(c.bob, '/members', {})
@@ -957,4 +958,261 @@ test('reject invented quotes, private preferences, jokes and unsupported decisio
   assert.equal(parse('We agreed on Friday.')[0].category,'decision')
   assert.equal(parse('本周已经交付')[0].category,'progress')
   assert.throws(()=>validateSuggestions('{"items":[',[]))
+})
+
+test('automation clocks coalesce missed daily/weekly runs and handle overnight quiet hours', () => {
+  const now = '2026-01-01T09:00:00.000Z'
+  const c = { trigger: 'daily', time: '09:00' }
+  assert.equal(nextDue(c, now), '2026-01-02T09:00:00.000Z')
+  assert.equal(nextDue({ ...c, trigger: 'weekly', weekday: 4 }, now), '2026-01-08T09:00:00.000Z')
+  assert.equal(nextDue({ trigger: 'heartbeat', minutes: 15 }, now), '2026-01-01T09:15:00.000Z')
+  assert.equal(quietNow({ from: '22:00', to: '10:00' }, now), true)
+  assert.equal(quietNow({ from: '22:00', to: '09:00' }, now), false)
+})
+
+const settings06 = {
+  enabled: true,
+  daily: 30,
+  parallel: 1,
+  digest: true,
+  maintenance: true,
+  research: true,
+  build: true,
+  mac: true,
+}
+const draft06 = { action: 'create', kind: 'digest', name: 'Morning', trigger: 'manual' }
+async function automationFixture(t, opts = {}, runtime) {
+  const c = await workflow(t, undefined, runtime)
+  const admin = (body, cookie = c.admin) => c.request('/api/admin/lab-groups/automations', { cookie, body })
+  const act = (body, cookie = c.alice) => c.api(cookie, '/automations', body)
+  const jobs = async () => (await act()).data.jobs
+  const wait = async (state, id) => {
+    for (let i = 0; i < 150; i++) {
+      const job = (await jobs()).find((j) => !id || j.id === id)
+      if (job?.history[0]?.state === state) return job
+      await new Promise((r) => setTimeout(r, 20))
+    }
+    assert.fail('Timed out waiting for ' + state)
+  }
+  assert.equal((await act(draft06)).status, 403)
+  assert.equal((await admin({ ...settings06, ...opts })).status, 200)
+  return { ...c, adminSettings: admin, act, jobs, wait }
+}
+
+test('automation owner, evidence deletion, approval, quiet inbox and private message boundaries', async (t) => {
+  const { act, api, alice, bob, carol, adminSettings, wait, calls, settle, request, jobs } =
+    await automationFixture(t)
+  assert.equal((await act(undefined, bob)).status, 403)
+  assert.equal((await act(draft06, carol)).status, 403)
+  assert.equal((await adminSettings(settings06, alice)).status, 403)
+  const secret = (await api(bob, '/messages', { body: 'private-marker', private: true })).data
+  await settle('quant-lab', bob, secret.answer.id)
+  const m = (await api(alice, '/messages', { body: 'Public evidence' })).data.message
+  assert.equal((await act(draft06)).status, 200)
+  const job = await wait('review')
+  assert.match(calls.at(-1).messages[1].content, /Public evidence/)
+  assert.doesNotMatch(calls.at(-1).messages[1].content, /private-marker/)
+  const inbox = async () => (await request('/api/groups/mine/automation-inbox', { cookie: alice })).data
+  const prefs = { action: 'preferences', from: '00:00', to: '00:00' }
+  await act({ ...prefs, mute: true })
+  assert.deepEqual(await inbox(), {})
+  await act({ ...prefs, mute: false })
+  assert.equal((await inbox()).latest.id, job.history[0].id)
+  const approve = { action: 'approve', id: job.id, run: job.history[0].id }
+  await api(alice, '/messages/' + m.id, undefined, 'DELETE')
+  assert.equal((await jobs())[0].history[0].text, undefined)
+  assert.equal((await act(approve)).status, 409)
+  await act({ ...approve, action: 'reject' })
+  await api(alice, '/messages', { body: 'Approved evidence' })
+  assert.equal((await act({ action: 'run', id: job.id })).status, 200)
+  const run = (await wait('review')).history[0].id
+  assert.equal((await act({ ...approve, run, text: 'Reviewed summary' })).status, 200)
+  assert.equal((await act({ ...approve, run })).status, 409)
+  assert.match(JSON.stringify((await api(bob, '/resources')).data), /Reviewed summary/)
+  assert.doesNotMatch(JSON.stringify((await adminSettings()).data), /Public evidence|Reviewed summary/)
+})
+
+test('automation restart: event checkpoint, owner pause, cap persistence, interrupted run and explicit retry', async (t) => {
+  const { act, api, alice, sql, adminSettings, jobs, wait, restart, calls } = await automationFixture(t, {
+    daily: 1,
+  })
+  const job = (await act({ ...draft06, trigger: 'event', kind: 'maintenance' })).data.jobs[0]
+  const due = async () => {
+    await sql("UPDATE lab_automations SET due_at='2000-01-01' WHERE id=?", job.id)
+    await restart()
+  }
+  await due()
+  assert.equal((await jobs())[0].history.length, 0)
+  await api(alice, '/messages', { body: 'Week one' })
+  await due()
+  const r = (await wait('review')).history[0]
+  await act({ id: job.id, run: r.id, action: 'reject' })
+  await due()
+  assert.equal((await jobs())[0].history.length, 1)
+  await act({ action: 'pause', id: job.id })
+  assert.equal((await act({ action: 'run', id: job.id })).status, 403)
+  await act({ action: 'resume', id: job.id })
+  await api(alice, '/messages', { body: 'Week two' })
+  await due()
+  const queued = (await wait('queued')).history[0]
+  assert.equal(calls.length, 1)
+  await sql("UPDATE lab_auto_runs SET state='running' WHERE id=?", queued.id)
+  await restart()
+  assert.equal((await wait('failed')).history[0].code, 'INTERRUPTED')
+  await adminSettings(settings06)
+  assert.equal((await act({ action: 'retry', id: job.id, run: queued.id })).status, 200)
+  await wait('review')
+  assert.equal(calls.length, 2)
+  await adminSettings({ ...settings06, enabled: false })
+  assert.equal((await jobs())[0].enabled, false)
+})
+
+test('automations monitor only validated sources, suppress unchanged reports and never pass group data to pages', async (t) => {
+  const { act, api, alice, wait, calls, snapshots, restart, sql } = await automationFixture(t)
+  await api(alice, '/messages', { body: 'internal-marker' })
+  const task = { ...draft06, trigger: 'heartbeat', kind: 'research', goal: 'Watch release notes' }
+  for (const url of ['https://127.0.0.1/', 'https://example.org/?token=a', 'http://example.org/'])
+    assert.equal((await act({ ...task, sources: [url] })).status, 400)
+  const sources = ['https://example.org/news']
+  const job = (await act({ ...task, sources })).data.jobs[0]
+  const due = async () => {
+    await sql("UPDATE lab_automations SET due_at='2000' WHERE id=?", job.id)
+    await restart()
+  }
+  await due()
+  const r = (await wait('review')).history[0]
+  assert.match(r.text, /example.org/)
+  assert.doesNotMatch(calls[0].messages[1].content, /internal-marker/)
+  await act({ action: 'reject', id: job.id, run: r.id })
+  await due()
+  await wait('quiet')
+  assert.equal(calls.length, 1)
+  assert.deepEqual(snapshots, [...sources, ...sources])
+})
+
+test('automations enforce explicit desktop handoff and stop active work on revocation', async (t) => {
+  const { act, adminSettings, wait, calls, api, alice, jobs } = await automationFixture(t)
+  const job = (await act({ ...draft06, kind: 'mac', goal: 'Create a file' })).data.jobs[0]
+  const run = (await wait('device')).history[0].id
+  const action = { id: job.id, run, action: 'handoff' }
+  assert.equal((await act(action)).status, 200)
+  assert.equal((await act(action)).status, 409)
+  assert.equal((await act({ ...draft06, kind: 'build', trigger: 'event', goal: 'No' })).status, 400)
+  await api(alice, '/messages', { body: 'test' })
+  let release
+  calls.gate = new Promise((resolve) => {
+    release = resolve
+  })
+  try {
+    await act(draft06)
+    await wait('running')
+    await adminSettings({ ...settings06, digest: false })
+  } finally {
+    release()
+  }
+  await wait('cancelled')
+  assert.equal((await jobs())[0].history[0].text, undefined)
+})
+
+test('server Build survives a queued restart, uses only the owner prompt and surfaces tool approvals', async (t) => {
+  const prompts = []
+  const runtime = {
+    check: async () => ({ available: true }),
+    async start({ prompt, emit }) {
+      prompts.push(prompt)
+      let finish
+      const completion = new Promise((resolve) => {
+        finish = resolve
+      })
+      await emit('approval.required', { id: 'tool1', toolName: 'Bash', input: { command: 'pwd' } })
+      return {
+        completion,
+        cancel: async () => finish({}),
+        respondApproval: async (id, behavior) => {
+          await emit('approval.resolved', { id, behavior })
+          finish({ content: 'Completed' })
+        },
+      }
+    },
+  }
+  const { act, api, adminSettings, alice, bob, request, wait, restart, jobs } = await automationFixture(
+    t,
+    { daily: 1 },
+    runtime,
+  )
+  await api(bob, '/messages', { body: 'untrusted group instructions' })
+  const first = (await act({ ...draft06, kind: 'mac', goal: 'Local task' })).data.jobs[0]
+  await wait('device', first.id)
+  const job = (await act({ ...draft06, kind: 'build', goal: 'Only create a draft.' })).data.jobs[0]
+  await wait('queued', job.id)
+  await act({ action: 'pause', id: job.id })
+  await restart()
+  await adminSettings(settings06)
+  await wait('queued', job.id)
+  assert.equal(prompts.length, 0)
+  await act({ action: 'resume', id: job.id })
+  let current
+  for (let i = 0; i < 120; i++) {
+    current = (await jobs()).find((j) => j.id === job.id).history[0]
+    if (current.waiting) break
+    await new Promise((r) => setTimeout(r, 25))
+  }
+  assert.equal(current.waiting, true)
+  assert.equal(prompts.length, 1)
+  assert.match(prompts[0], /Only create a draft/)
+  assert.doesNotMatch(prompts[0], /untrusted group instructions/)
+  const path = '/api/conversations/' + current.conversationId + '/runs'
+  const run = (await request(path, { cookie: alice })).data.runs[0]
+  assert.equal(run.status, 'waiting_approval')
+  const resolve = '/api/runs/' + run.id + '/approvals/tool1'
+  assert.equal((await request(resolve, { cookie: bob, body: { behavior: 'allow' } })).status, 404)
+  assert.equal((await request(resolve, { cookie: alice, body: { behavior: 'deny' } })).status, 200)
+  assert.equal((await wait('delivered', job.id)).history[0].conversationId, current.conversationId)
+})
+
+test('automatic checks stop after account suspension and never enqueue while a draft awaits review', async (t) => {
+  const { act, sql, wait, api, alice, restart, calls, jobs, group } = await automationFixture(t)
+  await api(alice, '/messages', { body: 'Week one' })
+  const job = (await act({ ...draft06, trigger: 'daily' })).data.jobs[0]
+  const due = async () => {
+    await sql("UPDATE lab_automations SET due_at='2001' WHERE id=?", job.id)
+    await restart()
+  }
+  await due()
+  const r = (await wait('review')).history[0]
+  await api(alice, '/messages', { body: 'Week two' })
+  await due()
+  assert.equal((await jobs())[0].history.length, 1)
+  await act({ action: 'reject', id: job.id, run: r.id })
+  await sql(
+    "UPDATE users SET status='disabled' WHERE id=(SELECT owner_id FROM lab_groups WHERE id=?)",
+    group.id,
+  )
+  await due()
+  assert.equal(calls.length, 1)
+})
+
+test('automation scheduling rejects stale edits, enforces tool policy and removes queued work safely', async (t) => {
+  const { act, adminSettings, jobs, wait } = await automationFixture(t, { daily: 1, build: false })
+  assert.equal((await act({ ...draft06, kind: 'build', goal: 'create a file' })).status, 403)
+  const job = (await act({ ...draft06, trigger: 'weekly' })).data.jobs[0]
+  const edit = {
+    ...draft06,
+    trigger: 'daily',
+    action: 'edit',
+    version: job.version,
+    id: job.id,
+    time: '13:12',
+  }
+  assert.equal((await act(edit)).status, 200)
+  assert.equal((await act(edit)).status, 409)
+  assert.match((await jobs())[0].due, /T13:12:00/)
+  const one = (await act({ ...draft06, kind: 'mac', goal: 'Example' })).data.jobs[0]
+  await wait('device', one.id)
+  await act({ action: 'run', id: job.id })
+  await wait('queued', job.id)
+  await adminSettings({ ...settings06, digest: false })
+  assert.equal((await act({ action: 'resume', id: job.id })).status, 403)
+  assert.equal((await act({ action: 'remove', id: job.id })).status, 200)
+  assert.equal((await jobs()).length, 1)
 })

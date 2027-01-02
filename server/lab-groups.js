@@ -1,3 +1,4 @@
+import { createAutomations } from './group-automations.js'
 import { createIntelligence } from './group-intelligence.js'
 import { fuse, revision } from './group-search.js'
 import { createProjects } from './group-projects.js'
@@ -121,7 +122,7 @@ function chunksOf(title, body) {
  * Pro accounts apply to create one; it goes live once a platform admin approves.
  * Public groups show a limited preview to visitors who are not signed in.
  */
-export function createLabGroups({ intelligence = {}, db, dataDir, provider, tokenQuota, skills, model = '', snapshot = fetchSnapshot, now = () => Date.now(), seed = false }) {
+export function createLabGroups({ build, intelligence = {}, db, dataDir, provider, tokenQuota, skills, model = '', snapshot = fetchSnapshot, now = () => Date.now(), seed = false }) {
   const mysql = db.dialect === 'mysql'
   // LAST_INSERT_ID(expr) belongs to this connection, so a concurrent writer
   // cannot change the sequence we just allocated.
@@ -635,6 +636,7 @@ export function createLabGroups({ intelligence = {}, db, dataDir, provider, toke
     nowIso, text, short, publish, provider, model, tokenQuota, closing, track, answering, busyGroups, limits: LIMIT,
   })
   const ai=createIntelligence({db,config:intelligence,statements,contextStore,nowIso,track,closing,workflows,provider,model,targetSection,limits:LIMIT,publish})
+  const automations = build===null ? null : createAutomations({ db, tokenQuota, build, config:intelligence, statements, contextStore, nowIso, track, closing, workflows, provider, model, targetSection, limits:LIMIT, publish, snapshot })
   if (seed) seedExamples()
   ai.initialize()
   const service = {
@@ -1070,6 +1072,7 @@ export function createLabGroups({ intelligence = {}, db, dataDir, provider, toke
         statements.review.run({ id: group.id, status: transition[1], room: group.room_no || (input.action === 'approve' ? statements.nextRoom.get(group.field).room : null), note, admin: adminId, now: nowIso() })
         if (firstLaunch) append(group.id, { kind: 'system', body: '小组通过审核，已上线' })
       })()
+      automations?.wake()
       publish(group.id, { type: 'group' })
       const row = statements.byId.get(group.id)
       return { ...groupView(row, { staff: true }), reviewedAt: row.reviewed_at }
@@ -1090,6 +1093,17 @@ export function createLabGroups({ intelligence = {}, db, dataDir, provider, toke
       let parts
       try { parts = path.slice('/api/groups/'.length).split('/').map(decodeURIComponent) } catch { fail(400, 'INVALID_PATH', 'Invalid path') }
       const [slug, section, id, action] = parts
+      if (!automations && ['automations','automation-inbox'].includes(section)) throw notFound()
+      if (section==='automation-inbox' && slug==='mine' && parts.length===2 && method==='GET') {
+        json(res,200,automations.inbox(requireUser(user)))
+        return true
+      }
+      if (section==='automations' && parts.length===2 && ['GET','POST'].includes(method)) {
+        const input=method==='POST' ? await body(65536) : undefined
+        const {group,role}=access(slug,requireUser(user))
+        json(res,200,automations.request(group,user,role,input))
+        return true
+      }
       if (section==='intelligence' && parts.length===2 && ['GET','POST'].includes(method)) {
         const input=method==='POST' ? await body() : undefined
         const {group,role}=access(slug,requireUser(user))
@@ -1171,6 +1185,12 @@ export function createLabGroups({ intelligence = {}, db, dataDir, provider, toke
 
     /** /api/admin/lab-groups; the caller has already checked the admin role. */
     async adminRoute(req, res, url, json, admin) {
+      if (url.pathname==='/api/admin/lab-groups/automations' && ['GET','POST'].includes(req.method)) {
+        if (admin.user.role!=='admin') fail(403,'FORBIDDEN','需要管理员权限。')
+        if (!automations) throw notFound()
+        json(res,200,automations.admin(admin.user,req.method==='POST' ? await readJson(req,4096) : undefined))
+        return
+      }
       if (url.pathname==='/api/admin/lab-groups/intelligence' && ['GET','POST'].includes(req.method)) {
         if (admin.user.role!=='admin') fail(403,'FORBIDDEN','需要管理员权限。')
         json(res,200,ai.admin(req.method==='POST' ? await readJson(req,4096) : undefined))

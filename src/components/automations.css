@@ -1,0 +1,174 @@
+.nh-auto-admin {
+  max-width: 780px;
+  margin: 14px 0;
+  padding: 16px;
+  border: 1px solid #dedfdc;
+  background: #fff;
+  border-radius: 16px;
+  font-size: 14px;
+}
+.nh-auto-admin > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+.nh-auto-admin .nh-auto {
+  margin: 16px 0 6px;
+}
+.nh-auto,
+.nh-auto-form,
+.nh-auto-review form,
+.nh-auto-card {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+  line-height: 1.55;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.nh-auto {
+  padding: 0;
+  border: none;
+  margin: 0;
+  color: #20283c;
+}
+.lab-dialog:has(.nh-auto) {
+  width: min(700px, 100%);
+}
+.nh-auto input:not([type='checkbox']),
+.nh-auto select,
+.nh-auto textarea {
+  font: inherit;
+  color: inherit;
+  border-radius: 9px;
+  border: 1px solid #d6dae3;
+  display: block;
+  margin-top: 5px;
+  width: 100%;
+  padding: 8px 10px;
+  background: #fff;
+}
+.nh-auto textarea {
+  resize: vertical;
+}
+.nh-auto-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 10px 18px;
+}
+.nh-auto p,
+.nh-auto small,
+.nh-auto summary {
+  font-size: 13px;
+  color: #59637b;
+  margin: 0;
+}
+.nh-auto summary {
+  cursor: pointer;
+}
+.nh-auto-band,
+.nh-auto-bar {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.nh-auto-band {
+  background: #101d44;
+  color: white;
+  justify-content: space-between;
+  padding: 18px 20px;
+  border-radius: 14px;
+}
+.nh-auto-band strong {
+  font-size: 18px;
+  letter-spacing: -0.4px;
+}
+.nh-auto-band p {
+  color: #d6e2ff;
+  margin-top: 4px;
+}
+.nh-auto-band .lab-button {
+  background: #ffd338;
+  color: #172345;
+  border-color: transparent;
+}
+.nh-auto-card {
+  gap: 10px;
+  border: 1px solid #dce0e9;
+  padding: 16px;
+  border-radius: 14px;
+  background: #fff;
+}
+.nh-auto-card strong {
+  font-size: 16px;
+}
+.nh-auto-spacer {
+  flex: 1;
+}
+.nh-auto-dot {
+  background: #acafba;
+  border-radius: 50%;
+  width: 9px;
+  height: 9px;
+}
+.nh-auto-dot.on {
+  background: #2b59e7;
+  box-shadow: 0 0 0 3px #e8efff;
+}
+.nh-auto-tag {
+  background: #e9efff;
+  color: #2744a1;
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.nh-auto-tag.review,
+.nh-auto-tag.device {
+  background: #fff1bb;
+  color: #79510a;
+}
+.nh-auto-tag.failed {
+  background: #ffe8e7;
+  color: #993b39;
+}
+.nh-auto-goal {
+  white-space: pre-wrap;
+}
+.nh-auto-review {
+  padding: 14px;
+  border-radius: 10px;
+  background: #f4f6fc;
+}
+.nh-auto-review form {
+  justify-items: start;
+}
+.nh-auto-review label {
+  width: 100%;
+}
+.nh-auto .lab-button[aria-pressed='true'] {
+  background: #e8efff;
+  border-color: #bdcbff;
+  color: #143aae;
+}
+.nh-auto .nh-check {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px;
+  background: #f4f6fc;
+  border-radius: 8px;
+}
+.nh-auto input[type='checkbox'] {
+  accent-color: #2454d9;
+  width: 16px;
+  height: 16px;
+}
+.nh-auto a,
+.nh-auto .lab-link {
+  color: #274abe;
+  font-size: 13px;
+}
+.nh-auto-admin [role='status'] {
+  color: #2948bc;
+}

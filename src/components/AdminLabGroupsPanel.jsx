@@ -1,3 +1,4 @@
+import { AutomationAdmin } from './GroupAutomations'
 import { IntelligenceAdmin } from './GroupIntelligence'
 import React, { useEffect, useRef, useState } from 'react'
 import { FIELD_LABELS, groupError, listAdminGroups, reviewGroup } from '../lib/groupsClient'
@@ -78,7 +79,7 @@ export default function AdminLabGroupsPanel({ user,language = 'zh' }) {
         <div><h2>{zh ? '兴趣小组' : 'Interest groups'}</h2><p>{zh ? `创作者申请创建，通过后上线并分配教室编号 · ${result.counts.pending || 0} 个待审核` : `Creators apply; approval opens the group and assigns its room · ${result.counts.pending || 0} pending`}</p></div>
         <label><input type="search" aria-label={zh ? '搜索小组名、链接或邮箱' : 'Search name, link or email'} value={query} onChange={event => { setQuery(event.target.value); setError('') }} disabled={busy} placeholder={zh ? '搜索小组名、链接或邮箱' : 'Search name, link or email'} maxLength={200} /></label>
       </div>
-      {user?.role==='admin'&&<IntelligenceAdmin zh={zh}/>}
+      {user?.role==='admin'&&<><IntelligenceAdmin zh={zh}/><AutomationAdmin zh={zh}/></>}
       <div className="admin-invites__filters"  role="group" aria-label={zh ? '按状态筛选' : 'Filter by status'}>
         {['all', ...STATUSES].map(value => <button key={value} type="button" disabled={busy} aria-pressed={status === value} className={status === value ? 'is-selected' : ''} onClick={() => { setStatus(value); setPage(1); setError(''); setAsking(null) }}>{labels[value]}{value !== 'all' && result.counts[value] ? ` ${result.counts[value]}` : ''}</button>)}
         <button type="button" disabled={disabled} onClick={() => { setError(''); setRevision(value => value + 1) }}>{zh ? '刷新' : 'Refresh'}</button>

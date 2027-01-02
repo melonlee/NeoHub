@@ -383,3 +383,11 @@ export const intelligence = intelligenceTables.map(sql => sql
   .replace('CREATE TABLE IF NOT EXISTS lab_memory_events (','CREATE TABLE IF NOT EXISTS lab_memory_events (INDEX lab_events_group(group_id,resource_id),')
   .replace('CREATE TABLE IF NOT EXISTS lab_ai_suggestions (','CREATE TABLE IF NOT EXISTS lab_ai_suggestions (INDEX lab_suggestions_group(group_id,state),')
   + ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin')
+
+import { automationTables, automationIndexes } from '../automation-schema.js'
+export const automations = automationTables.map(sql => {
+  const table = sql.match(/EXISTS (\w+)/)[1]
+  const index = automationIndexes[table]
+  return (index ? sql.replace('(', '(INDEX ' + index + ',') : sql)
+    + ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_bin'
+})

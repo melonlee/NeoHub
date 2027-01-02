@@ -206,10 +206,10 @@ async function startApplication(config, database, { suppliedRuntime, suppliedPro
   }
   const gateway = await createModelGateway({ provider, maxCalls: config.maxModelCalls, maxTokens: config.maxTokens, maxOutputTokens: config.maxOutputTokens })
   const clientApi = createClientApi({ identity, provider, gateway, tokenQuota, imageProvider, imageConfig: config.image })
-  // On the desktop, groups live in the cloud and their routes are forwarded there (cloud-proxy.js).
-  const labGroups = createLabGroups({ intelligence: desktop ? {} : config.intelligence, db: database, dataDir: config.dataDir, provider, tokenQuota, skills: skillService, model: config.labGroups?.model || '', seed: config.labGroupSeeds === true, ...(linkSnapshot ? { snapshot: linkSnapshot } : {}) })
-  const analytics = createAnalytics(database, { identity, trustProxy: Boolean(config.trustProxy) })
   const runtime = suppliedRuntime || (await import('./agent/ccb-runtime.js')).createCcbRuntime(config.runtime)
+  // On the desktop, groups live in the cloud and their routes are forwarded there (cloud-proxy.js).
+  const labGroups = createLabGroups({ build: desktop ? null : runScheduledBuild, intelligence: desktop ? {} : config.intelligence, db: database, dataDir: config.dataDir, provider, tokenQuota, skills: skillService, model: config.labGroups?.model || '', seed: config.labGroupSeeds === true, ...(linkSnapshot ? { snapshot: linkSnapshot } : {}) })
+  const analytics = createAnalytics(database, { identity, trustProxy: Boolean(config.trustProxy) })
   const active = new Map()
   const imageTasks = createImageTasks({ config, store, library, tokenQuota, provider: imageProvider, active, metered: !desktop })
   let creating = Promise.resolve()
@@ -418,6 +418,46 @@ async function startApplication(config, database, { suppliedRuntime, suppliedPro
     if (active.size >= config.maxConcurrentRuns) throw httpError(429, 'RUN_CAPACITY', 'Too many active tasks. Try again shortly.')
     const health = await runtime.check()
     if (!health.available) throw httpError(503, 'RUNTIME_UNAVAILABLE', health.reason || 'Run npm run agent:setup to prepare the Agent runtime')
+  }
+
+  // A new server workspace per occurrence. Never splice discussions, scraped
+  // content, private files or prior sessions into an unattended tool request.
+  async function runScheduledBuild(userId, occurrence, prompt, signal, authorize, progress) {
+    if (desktop) throw httpError(403, 'LOCAL_CONFIRMATION_REQUIRED', 'Confirm on the Mac')
+    const key = 'auto-' + occurrence
+    const conversationId = randomUUID()
+    const creation = creating.then(async () => {
+      signal.throwIfAborted()
+      authorize()
+      if (store.idempotent(userId, key)) throw Error('Already dispatched')
+      await assertCanStartRun(userId, conversationId)
+      const model = await provider.resolveModel()
+      const prepared = await attachmentService.resolveForRun(userId, conversationId, [])
+      const skills = await skillService.resolveForRun(userId, [])
+      signal.throwIfAborted()
+      authorize()
+      const run = await store.create({ userId, conversationId, prompt, model, files: [], skills: [], idempotencyKey:key, requestHash:null, origin:'build' })
+      execute(run, prepared.uploads, skills, prepared.context)
+      return run
+    })
+    creating = creation.catch(() => {})
+    const run = await creation
+    const stop = () => { voiceTasks.cancel(userId, run.id).catch(() => {}) }
+    const update = () => progress({ conversationId, waiting:run.status==='waiting_approval' })
+    const off = store.subscribe(run.id, event => {
+      if (event.type==='approval.required' || event.type==='approval.resolved') update()
+    })
+    signal.addEventListener('abort', stop, { once:true })
+    if (signal.aborted) stop()
+    try {
+      update()
+      await active.get(run.id)?.done
+      if (run.status !== 'completed') throw Error('Build incomplete')
+      return { conversationId, files:run.artifacts.length }
+    } finally {
+      off()
+      signal.removeEventListener('abort', stop)
+    }
   }
 
   // Lab-mode voice: Agent tasks started by voice, and spoken turns kept as chat history.

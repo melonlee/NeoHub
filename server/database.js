@@ -1,3 +1,4 @@
+import { automationTables, automationIndexes } from './automation-schema.js'
 import { intelligenceTables } from './intelligence-schema.js'
 import Database from 'better-sqlite3'
 import { connectMysql } from './mysql/connection.js'
@@ -310,6 +311,10 @@ const MIGRATIONS = [
   ['neohub-group-intelligence-v1', db => {
     for (const sql of intelligenceTables) db.exec(sql)
     db.exec('CREATE INDEX lab_ai_work ON lab_ai_jobs(state, created_at); CREATE INDEX lab_events_group ON lab_memory_events(group_id, resource_id); CREATE INDEX lab_suggestions_group ON lab_ai_suggestions(group_id,state)')
+  }],
+  ['neohub-automations-v1', db => {
+    for (const sql of automationTables) db.exec(sql)
+    for (const [table, index] of Object.entries(automationIndexes)) db.exec('CREATE INDEX ' + index.replace('(', ' ON ' + table + '('))
   }],
 ]
 

@@ -6,9 +6,9 @@
 
 **Work with people and AI agents in groups, remember shared decisions and turn conversations into reusable work.**
 
-**English** · [简体中文](README.zh-CN.md) · [36-second silent tour](docs/media/en/tour.mp4) · [Group intelligence](#group-intelligence) · [Technical architecture](#technical-architecture) · [Group memory](#ai-native-group-context-and-memory) · [Recovery and replay](#context-recovery-and-event-replay) · [Quick start](#quick-start) · [Setup](#connect-your-services)
+**English** · [简体中文](README.zh-CN.md) · [36-second silent tour](docs/media/en/tour.mp4) · [Always-on Groups](#always-on-groups) · [Group intelligence](#group-intelligence) · [Technical architecture](#technical-architecture) · [Group memory](#ai-native-group-context-and-memory) · [Recovery and replay](#context-recovery-and-event-replay) · [Quick start](#quick-start) · [Setup](#connect-your-services)
 
-`Web`　`macOS · Apple Silicon`　`Admin console`　`Self-hosted`　`0.5.0`
+`Web`　`macOS · Apple Silicon`　`Admin console`　`Self-hosted`　`0.6.0`
 
 </div>
 
@@ -158,6 +158,18 @@ Group memory distinguishes decisions, constraints, preferences, goals, progress,
 ![Group tasks and reviewed files](docs/media/en/projects.webp)
 
 For public groups, expand **Showcase** on a file. Author consent, manager approval and publication are separate steps. Visitors can see the filename, version and plain text, including HTML source. [Check the publication and withdrawal rules](docs/group-guide.md).
+
+## Always-on Groups
+
+The gallery team signs off for the night. NeoHub can prepare a morning briefing, flag conflicting instructions as the group changes, or track updates to selected public pages. The owner reviews the evidence before saving a draft to the shelf.
+
+| Review a briefing and open a Build result | Choose tools and limit daily runs |
+| --- | --- |
+| [![Group automations](docs/media/en/automations.webp)](docs/media/en/automations.webp) | [![Automation settings](docs/media/en/auto-admin.webp)](docs/media/en/auto-admin.webp) |
+
+**Off by default.** Enable tools under **Admin → Interest groups → Automation settings**. In a group you own, choose **Automations → New automation**. Keep one self-hosted server running. The scheduler uses SQLite or MySQL. Times are UTC.
+
+Server Build runs the owner's explicit prompt in a separate workspace and keeps files private. It needs a configured runtime. Mac tasks wait for confirmation on that device. The screenshots use the local demo with sample content and scripted responses. See [setup, data flow, limits and recovery](docs/automations.md#english).
 
 ## Group intelligence
 

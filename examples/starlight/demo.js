@@ -14,6 +14,12 @@ const demoProvider = scenario => ({
   resolveModel:async () => 'Demo',
   async completion({ messages }) {
     const prompt = messages.at(-1).content
+    if (messages[0].content.startsWith('NeoHub group automation.')) {
+      const text = messages[0].content.includes('English')
+        ? 'Submissions close on Friday. [3]\n\nThe gallery shows the artwork, a credit and a one-line story. Pen names are welcome. (Gallery guidelines)'
+        : '本次展览的征稿时间延长至周五。[3]\n\n根据《参展指南》，点亮星星后展示画作、署名与一句故事，允许使用笔名。'
+      return Response.json({ choices:[{ message:{ content:text } }] })
+    }
     if (messages[0].content.startsWith('Extract group memory suggestions.')) {
       const items=JSON.parse(prompt).filter(m=>m.body.includes('周五')||m.body.includes('Friday')).map(m=>({
         category:'decision',body:m.body.includes('周五')?'画展征稿截止时间延至周五。':'Gallery submissions close on Friday.',

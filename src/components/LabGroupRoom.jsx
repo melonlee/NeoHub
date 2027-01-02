@@ -1,4 +1,5 @@
 import { Projects } from './Projects'
+import { Automations } from './GroupAutomations'
 import { Graph } from './GroupIntelligence'
 import { AnswerContext, GroupMemory, Dialog, Digest, Handoff, NoteEditor, ReviewWorks, TemplateExport } from './GroupWorkflows'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -105,7 +106,7 @@ export default function LabGroupRoom({ onWork, slug, invite, language, zh, user,
   const [excerpt, setExcerpt] = useState(null)
   const [historic, setHistoric] = useState(false)
   const [drawer, setDrawer] = useState(null)
-  const [modal, setModal] = useState(null)
+  const [modal, setModal] = useState(() => new URLSearchParams(location.search).get('automations')==='1'?'automations':null)
   const [toast, setToast] = useState('')
   const [sending, setSending] = useState(false)
   const [flash, setFlash] = useState(null)
@@ -493,6 +494,7 @@ export default function LabGroupRoom({ onWork, slug, invite, language, zh, user,
               {canTalk && <button className="lab-button" onClick={() => setModal('memory')}>{zh ? '小组记忆' : 'Group memory'}</button>}
               {canTalk && group.features?.graph && <button className="lab-button" onClick={()=>explore()}>{zh?'知识图谱':'Knowledge graph'}</button>}
               {canTalk && <button className="lab-button" onClick={() => setModal('digest')}>{zh ? '小组简报' : 'Digest'}</button>}
+              {canTalk && role==='owner' && <button className="lab-button" onClick={()=>setModal('automations')}>{zh?'自动化':'Automations'}</button>}
               {canTalk && manager && <button className="lab-button" onClick={() => setModal('review')}>{zh ? '投稿' : 'Submissions'}</button>}
               {role === 'owner' && <button className="lab-button" onClick={() => setModal('template')}>{zh ? '导出模板' : 'Export template'}</button>}
               {actions}
@@ -536,6 +538,7 @@ export default function LabGroupRoom({ onWork, slug, invite, language, zh, user,
           {composer}
         </section>
       </div>
+      {modal==='automations' && canTalk && role==='owner' && <Automations key={slug} {...{slug,zh,jump}} pro={user.plan==='pro'} onClose={()=>setModal(null)}/>}
       {modal === 'projects' && <Projects explore={group.features?.graph?explore:null} allowPublic={group.visibility==='public'} key={slug} slug={slug} manager={manager} user={user} sections={data.sections} source={origin} zh={zh} onClose={()=>setModal(null)} jump={jump} />}
       {modal === 'memory' && <GroupMemory owner={role==='owner'} features={group.features} explore={explore} jump={jump} slug={slug} zh={zh} manager={manager} sections={data.sections} onClose={() => setModal(null)} />}
       {modal==='graph'&&<Graph {...{root,slug,zh,jump}} onClose={()=>setModal(null)}

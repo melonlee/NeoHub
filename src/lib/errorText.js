@@ -3,6 +3,9 @@
 // Handlers raise errors with a code and a Chinese message; codes missing here
 // keep their message (most technical errors are written in English already).
 export const ERROR_TEXT_EN = {
+  INVALID_AUTOMATION: 'Check the automation settings, permissions and schedule.',
+  AUTOMATION_FORBIDDEN: 'Only owners of active groups can manage enabled tools. Build requires Pro.',
+  AUTOMATION_CONFLICT: 'Refresh the schedule and check pending work, changed sources and limits.',
   STALE_SUGGESTION: 'Refresh and check the source messages, category and previous memory.',
   INVALID_INTELLIGENCE: 'Check the model, feature settings and daily limit.',
   ACCOUNT_CLAIMED: 'This guest identity is already linked to an account.',
