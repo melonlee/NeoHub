@@ -384,7 +384,7 @@ test('example groups are written once, with answers citing their own shelf', asy
   const db = await openDatabase(dataDir, await testMysql())
   const open = () => createLabGroups({ db, dataDir, provider: {}, tokenQuota: {}, skills: {}, seed: true })
   const groups = open()
-  open()
+  await open().close()
   const listed = groups.discover(null, 0).groups
   assert.equal(listed.length, LAB_GROUP_SEEDS.length, 'a second start writes nothing more')
   assert.deepEqual(listed.map(group => group.room), ['A01', 'Q01', 'S01', 'C01', 'L01', 'H01'])
@@ -396,6 +396,7 @@ test('example groups are written once, with answers citing their own shelf', asy
   const shelf = groups.shelf(null, 'quant-101').sections.flatMap(section => section.resources.map(resource => resource.id))
   assert.ok(answer.citations.every(citation => shelf.includes(citation.resourceId)))
   assert.ok(shelf.includes(answer.savedResourceId), 'the featured answer is on the shelf')
+  await groups.close()
 })
 
 const workflow = async (t, intelligence, runtime) => {
@@ -716,7 +717,8 @@ async function intelligenceFixture(t,config={}) {
   assert.equal((await manage(settings)).status,200)
   const wait=async (failed=false)=>{
     for (let i=0;i<160;i++) {
-      const {data}=await manage()
+      const {data,status}=await manage()
+      assert.equal(status,200,data.error?.code)
       if (!data.jobs.some(j=>j.state==='pending')) {
         if (!failed) assert.deepEqual(data.jobs,[])
         return data

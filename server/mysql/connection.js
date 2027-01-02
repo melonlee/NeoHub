@@ -1,5 +1,18 @@
 import { Worker, MessageChannel, receiveMessageOnPort } from 'node:worker_threads'
 
+// A fast caller may observe the previous reply's store before its notify.
+// That late notify can then wake the next call while its flag is still zero.
+// Wait for the flag within one deadline. Never resend an ambiguous write.
+export function waitForReply(signal, timeout) {
+  const deadline = performance.now() + timeout
+  while (Atomics.load(signal, 0) === 0) {
+    const remaining = deadline - performance.now()
+    if (remaining <= 0) return false
+    Atomics.wait(signal, 0, 0, remaining)
+  }
+  return true
+}
+
 // The existing stores use synchronous transactions. Keep one session on a
 // dedicated worker and never split a callback across connections. Target
 // low-latency, single-server deployments. No retry after an ambiguous write.
@@ -23,7 +36,7 @@ export function connectMysql(options) {
     if (!open) throw new Error('MySQL connection closed. Restart NeoHub.')
     Atomics.store(signal, 0, 0)
     port1.postMessage(message)
-    if (Atomics.wait(signal, 0, 0, timeout) === 'timed-out') {
+    if (!waitForReply(signal, timeout)) {
       stop()
       throw new Error('MySQL timeout. Check the server and restart NeoHub.')
     }

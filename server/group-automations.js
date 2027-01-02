@@ -203,7 +203,7 @@ export function createAutomations(deps) {
   let scheduled = false,
     lastClean = ''
   function tick() {
-    if (closing.signal.aborted) return
+    if (closing.signal.aborted || !db.open) return
     if (lastClean !== today()) {
       const cutoff = new Date(Date.parse(nowIso()) - 30 * 86400000).toISOString()
       db.prepare('DELETE FROM lab_auto_runs WHERE updated_at<? AND state NOT IN ' + sqlPending).run(cutoff)

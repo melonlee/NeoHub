@@ -5,11 +5,26 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { mysqlConfig } from '../server/mysql/config.js'
 import { importLocalDatabase } from '../server/mysql/import.js'
-import { connectMysql } from '../server/mysql/connection.js'
+import { connectMysql, waitForReply } from '../server/mysql/connection.js'
 import { createLocalIdentity } from '../server/identity.js'
 import { openDatabase, releaseDatabase } from '../server/database.js'
 import { createLabGroups } from '../server/lab-groups.js'
 import { testMysql, withMysql } from './mysql-fixture.mjs'
+
+test('MySQL waits through a late notification until the current worker reply is ready', t => {
+  const signal = new Int32Array(new SharedArrayBuffer(4))
+  let wakes = 0
+  const wait = t.mock.method(Atomics, 'wait', () => {
+    if (++wakes === 2) Atomics.store(signal, 0, 1)
+    return 'ok'
+  })
+  assert.ok(waitForReply(signal, 1000))
+  assert.equal(wait.mock.callCount(), 2)
+  assert.ok(waitForReply(signal, 1000))
+  assert.equal(wait.mock.callCount(), 2)
+  Atomics.store(signal, 0, 0)
+  assert.equal(waitForReply(signal, 0), false)
+})
 
 test('MySQL requires an explicit backend, valid settings and verified remote TLS', () => {
   assert.equal(mysqlConfig({ MYSQL_USER: 'fixture' }), undefined)
